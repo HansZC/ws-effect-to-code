@@ -4,7 +4,7 @@
 
 仓库：`https://github.com/U-CLIMAX/TCGToolWS`
 目录：`data/card-data/*.json`
-示例（TCGToolWS 仓库内）：`data/card-data/mde-se45.json`
+示例：`data/card-data/mde-se45.json`
 
 示例卡数：60（50 角色 + 3 事件 + 7 高潮）。现有 CyberWS `MDE/SE45` 为 63 张，多出 P01/P02/P03 三张 promo。
 
@@ -70,11 +70,23 @@
 | `trigger_soul_count`（高潮） | 不直接映射；按图标决定高潮宏 |
 | `effect` | `Text` + 效果块；需要语义翻译 |
 | `【LINK】` | `Trait1 Link` + `Text` |
-| `【CX联动】` | `Combo 高潮名` + `If Climax 高潮名` |
-| `【反击】` | 事件卡头 `Counter` |
+| `【CX联动】` | `Combo 高潮名` + `Auto: OnSpecificClimaxPlay 高潮名`（首选；若还依赖攻击/结束时等时机则用该时机 + `If Climax 高潮名`） |
+| `【反击】` | 事件卡头 `Counter`（角色不用 Counter；助太刀用 `Backup` / `Act_Backup`） |
+| `变身` / `CHANGE` | `Auto: <时机>` + `PayCost SendSelf Hand/WaitingRoom` + `SearchLocationForTargets ...` + `Change` |
+| `SHIFT` | `Auto: Shift { If Compare MyLevel N OrMore { Shift } }` 或 `*ClockShift(LEVEL,COLOR)` |
+| “所有区域的此卡获得触发标记 X” | 卡头 `ConditionalTrigger <Icon> <条件>` |
+| “那个角色不能使用再演” | `GainSpecialEffect CannotEncoreThis`（单卡；非 `BlockEncore`） |
+| “此卡可以攻击对手后列角色” | `GainSpecialEffect CanAttackBackstage`（条件版 `CanAttackBackstageWhere`） |
+| `助太刀N 等级M`（特殊费用） | `Backup N` + `Auto: OnUseThisCardsBackup` + `Quick`/`ActivationRequirement`；或 `Act_Backup` |
+| 卡文“同名卡最多 N 张” / “任意张数” | `DeckLimit N` / `Army` |
+| 卡文“没有 X 不能从手牌使用” | `Requirement StageContains 1 NameContains X` |
 | `助太刀N 等级M` | `Backup N` 或 `Act_Backup` + `ActivationRequirement Compare MyLevel M OrMore` |
-| `记忆` | `Memory` 条件 / `InMemory` 标志 |
-| `经验` | `Experience` 比较值 |
+| `记忆` / `MEMORY` | 持续给其他卡能力用 `Cont: Memory` + `MyCard`/`IfOwner`；只在回忆区触发的 Auto/Act 用 `InMemory` 后缀 |
+| `经验` / `EXPERIENCE` | 等级区有这张卡并给效果用 `Cont: LevelGiveAllYourCards` + `InLevel`；普通“经验 N”用 `Compare Experience N OrMore` |
+| `绊` / `BOND` | `With BOND` 条件 / `Bond <卡名>` 动作 / `*BondDiscard(CARDNAME)`；不是 `HasTrait 絆` |
+| 0 费使用（弃指定卡） | `HandAction Send 1 WaitingRoom NameEquals <卡名> { TargetSelf; PlaceOnStage False True True False }` + `ActivationRequirement` |
+| 跨效果记住选择 | `RememberTargets` + `TargetRemembered` / `RememberedByThisCard` |
+| 标记放到自身下方 | `TargetSelf; SaveTargets; SearchLocationForTargets ...; If HasTarget { Reveal; MarkerTargetsUnderSavedTarget_FaceUp }` |
 | `思出` | `MoveCard Memory` / `Memory` 区域 |
 
 ## 4. 高潮图标映射
@@ -85,21 +97,27 @@ JSON 的 `<img src="/effect-icons/X.webp">`：
 |---|---|---|
 | `choice` | `*ChoiceClimax` | 选择潮 |
 | `standby` | `*StandbyClimax` | 待机潮 |
-| `salvage` | `*DoorClimax` | 效果对应门潮（休息室角色回手） |
+| `salvage` | `*DoorClimax` | 门潮（休息室角色回手） |
 | `soul` + `trigger_soul_count=2` | `*2SoulClimax` | 双魂潮 |
 | `gate` | `*GateClimax` | 门潮（回收高潮） |
-| `book` | `*BookClimax` | 书潮（抽 1） |
-| `bar` | `*BarClimax` | 宝潮（回手 + 库存） |
-| `bag` | `*BagClimax` | 袋潮（库存） |
+| `draw` / `book` | `*BookClimax` | 书潮（抽 1） |
+| `treasure` / `bar` | `*BarClimax` | 宝潮（回手 + 库存） |
+| `stock` / `bag` | `*BagClimax` | 袋潮（库存） |
+| `bounce` / `wind` | `*WindClimax` | 风潮（弹回） |
 | `shot` | `*ShotClimax` | 射击潮 |
-| `wind` | `*WindClimax` | 风潮（弹回） |
+| `recovery` | `Trigger Recovery` + 文件顶部 `CustomTriggerIcon Recovery` + `CustomTriggerEffect Recovery { ... }` | 治潮：回血或费用 0 角色回手；**不是 `*DoorClimax`** |
+| `focus` | `Trigger Focus` + 文件顶部 `CustomTriggerIcon Focus` + `CustomTriggerEffect Focus { ... }` | 集潮 |
+| `discovery` / `chance` | 查官方参考卡表；无实现则报告 | 新图标，不要猜 |
 
 注意：
 
 - `standby` 高潮即使 `trigger_soul_count=1`，也不要额外写 `Trigger Soul`；`*StandbyClimax` 已定义触发。
+- 自带颜色的高潮宏（`*ChoiceClimax`/`*StandbyClimax`/`*DoorClimax`/`*GateClimax`/`*BarClimax`/`*BookClimax`/`*BagClimax`/`*WindClimax`/`*ShotClimax`）在官方卡表中通常省略 `Color`；`*2SoulClimax`、`*1K1Climax`、自定义触发高潮需要保留 `Color`。
 - `salvage` 不是 CyberWS 的触发名，它对应 `Door`。
+- `recovery` 和 `salvage` 不同：Recovery 不能映射到 `*DoorClimax`；必须在文件顶部定义自定义触发。
 - 没有图标、`trigger_soul_count=2` 通常是 `*2SoulClimax`。
 - 有图标时，以图标为准，不要只看 `trigger_soul_count`。
+- 高潮卡的 `effect` 描述里包含图标说明文字，不要因为出现“可以抽 1 张卡”就误加 `*OptionalDraw` 等非高潮宏。
 
 ## 5. 效果文本预处理
 
@@ -220,7 +238,32 @@ EndCard
 ## 9. 不能自动完成的部分
 
 - 自然语言效果 → DSL 的语义翻译（需要 LLM 或人工）。
-- 复杂目标链/重复/延迟/多选一。
-- 卡名/效果与旧 CardData 的冲突裁决。
+- 复杂目标链/重复/延迟/多选一/标记/记忆/经验/BOND/HandAction。
+- 卡名/效果与旧 CardData 的冲突裁决：**同 ID 有官方 CyberWS 卡表时以官方表为准并报告冲突**；官方表也可能有占位符/笔误，需交叉验证。
+- “记忆”事件若 JSON 文本没有写“此卡思出”但带 `InMemory`，不要凭空补 `MoveCard Memory`；先看官方参考卡表/规则是否由其他机制送入回忆区，并在报告中标注缺口。
 - `Army`、`DeckLimit`、`SharedDeckLimit` 等 JSON 没有的字段。
 - 异画 ID 是否生成。
+
+## 10. 高危机机制对照（JSON 文本 → 参考卡表写法）
+
+| JSON 文本特征 | 正确结构 | 不要写成 |
+|---|---|---|
+| 高潮图标 `recovery` / 治 | 顶部 `CustomTriggerIcon Recovery` + `CustomTriggerEffect Recovery { ... }`；卡头 `Trigger Recovery` | `*DoorClimax` |
+| “战斗对手倒置时” | `Auto: OnReverseOpponent` 或 `OnOpponentReverse` | `OnReversed`（自身倒置） |
+| “高潮区有「X」/ CX联动” | `Combo X` + `Auto: OnSpecificClimaxPlay X` | 仅 `OnClimaxPlay` + `If Climax X`（仅在复合时机时用） |
+| “回忆区有这张卡，你所有的「X」获得能力” | `Cont: Memory { If MyCard && NameEquals X { GainEffect { ... } } }` | `InMemory` + `Cont: GiveSelf` |
+| “思出区有此卡时，...Auto/Act 触发” | 效果块后加 `InMemory`（或 `Quick InMemory`） | 用 `Cont: Memory` 代替 Auto 后缀 |
+| “等级区有这张卡，...获得能力” | `Cont: LevelGiveAllYourCards { ... }` + `InLevel` | `Experience <卡名>` |
+| “经验 N 以上” | `If Compare Experience N OrMore` | `Compare MyLevel` |
+| “持有绊的角色/卡” | `NarrowTargets With BOND`；绊卡本身用 `Bond <卡名>` / `*BondDiscard` | `HasTrait 絆` |
+| “通过这张卡的效果选择的角色”（跨效果） | `RememberTargets` → `TargetRemembered` / `RememberedByThisCard` | `SaveTargets` / `LoadTargets` |
+| “弃指定卡 0 费使用” | `HandAction Send 1 WaitingRoom NameEquals <卡名> { TargetSelf; PlaceOnStage ... }` + `ActivationRequirement` | `Cont: InHand { GainEffect ... }` |
+| “从休息室选卡放到此卡下方作标记” | `TargetSelf; SaveTargets; SearchLocationForTargets ...; If HasTarget { Reveal; MarkerTargetsUnderSavedTarget_FaceUp }` | 直接 `SearchLocationForTargets ... Marker_FaceUp` |
+| “执行 2 次触发判定；执行 2 次的话...” | `GainSpecialEffect DoubleTrigger` + `GainEffect { Auto: OnThisTriggerCheck { ... } TimesPerTurn 1 Quick }` | `*OnAttackPay1ToDoubleTrigger`（那是支付 1 库存） |
+| 角色在前列/后列/中央 | `CenterStage`/`MiddleCenterStage`/`LeftCenterStage`/`RightCenterStage`/`Backstage`/`LeftBackStage`/`RightBackStage`；对手加 `Opponent` 前缀 | `FrontRow`/`BackRow` |
+| “不能进行第 4 次以上攻击” | `TargetLocation Stage; GainEffect { Cont: GiveAll { If Compare AttacksThisTurn 3 OrMore { GainSpecialEffect CannotAttack } } }` | 空着不写 |
+| “等级 N 以上获得以下能力” | `Cont: GiveSelf { If Compare MyLevel N OrMore { GainEffect { Act: ... } } }` | 只给原 Act 加 `ActivationRequirement` |
+| “触发标记是 [gate] 的高潮时” | `Auto: OnTriggerCheck { IfOther IsClimax && HasTrigger Gate { ... } }` | `OnTriggerCheckClimax`（那是任意高潮） |
+| “正好 1 张/2 张” | `TargetLocation Memory; NarrowTargets NameEquals X; If Compare TargetCount N Exactly` | 用 `LocationContains` 凑精确计数 |
+| “所有翻出的卡都是 X” | `Mill N; NarrowTargets X; If Compare TargetCount N OrMore` | 只看 `HasTarget` |
+| “技能只在本回合登场期间有效” | `Auto: OnPlay { GainEffect { Auto: OnAttack { ... } } }` 或 `Auto: OnAttack { If PlayedThisTurn { ... } }` | 直接写成永久 Auto |

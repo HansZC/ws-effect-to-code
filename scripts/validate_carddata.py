@@ -26,14 +26,42 @@ from pathlib import Path
 
 KNOWN_TIMINGS = {
     # play / enter
-    "OnPlay", "OnPlayedNormally", "OnUseThisCardsBackup", "OnUseThisCardsAct",
-    "OnUseThisCardsAuto", "OnUseAct", "OnUseBackup", "OnUseEvent", "OnUseEncore",
-    "OnUseChange", "OnUseResonate", "OnUseAccelerate", "OnUseBrainstorm",
+    "OnPlay", "OnPlayedNormally", "PlacedBy", "PlacedByIf",
+    "OnPlacedOnStageFromWaitingRoom", "OnPlacedOnStageFromMemory",
+    "OnPlacedOnStageFromDeck", "OnPlacedOnStageFromClock",
+    "OnPlacedOnStageFromLevel", "OnPlacedOnStageFromStock",
+    "OnPlacedOnStageFromMarker",
+    "OnOtherPlacedBy", "OnOtherPlacedOnStageFromHand",
+    "OnOtherPlacedOnStageFromWaitingRoom", "OnOtherPlacedOnStageFromMemory",
+    "OnOtherPlacedOnStageFromDeck", "OnOtherPlacedOnStageFromClock",
+    "OnOtherPlacedOnStageFromLevel", "OnOtherPlacedOnStageFromStock",
+    "OnOtherPlacedOnStageFromMarker", "OnOtherPlayedNormally",
+    "OnOpponentPlacedOnStageFromHand", "OnOpponentPlacedOnStageFromWaitingRoom",
+    "OnOpponentPlacedBy",
+    "OnUseThisCardsBackup", "OnUseThisCardsAct", "OnUseThisCardsAuto",
+    "OnUseAct", "OnUseBackup", "OnUseEvent", "OnUseEncore", "OnUseChange",
+    "OnUseResonate", "OnUseAccelerate", "OnUseBrainstorm", "OnUseShift",
+    "OnOpponentUseAct", "OnOpponentUseEvent", "OnOpponentUse",
     "OnBrainstormSuccess", "OnBrainstormFailure", "OnBrainstormPerCard",
-    # leave
+    "OnOpponentBrainstormSuccess", "OnOpponentBrainstormFailure",
+    "OnOpponentBrainstormPerCard",
+    # leave / zone movement
     "OnSentFromStageToWaitingRoom", "OnOtherSentFromStageToWaitingRoom",
+    "OnOpponentSentFromStageToWaitingRoom", "OnOpponentsCharacterSentFromStageToElsewhere",
     "OnLeaveStage", "OnOtherLeavesStage", "OnBecomeMarkerFromStage",
-    "OnSentFromStageToElsewhere", "OnOtherSentFromStageToElsewhere",
+    "OnBecomeMarker", "OnSentFromStageToElsewhere",
+    "OnOtherSentFromStageToElsewhere", "OnSentFromStageToClock",
+    "OnOtherSentFromStageToClock", "OnSentFromMarkerToWaitingRoom",
+    "OnOtherSentFromMarkerToWaitingRoom", "OnSentFromAToB",
+    "OnCardSentFromAToB", "OnCardSentFromAToBByOwnEffect",
+    "OnOpponentCardSentFromAToB", "OnOpponentCardSentFromAToBByOwnEffect",
+    "OnCardSentFromClockToWaitingRoom", "OnOpponentCardSentFromClockToWaitingRoom",
+    "OnCardSentFromHandToClock", "OnCardSentFromWaitingRoomToHand",
+    "OnOpponentCardSentFromWaitingRoomToHand",
+    "OnCardEntersClock", "OnCardEntersLevel", "OnCardEntersLocation",
+    "OnCardMoves", "OnGainMarker", "OnGainMarkerFrom", "OnGainMarkerFromStage",
+    "OnCardGainsMarker", "OnLoseMarker", "OnClimaxSentToWaitingRoom",
+    "OnSpecificClimaxSentToWaitingRoom",
     # turn / phase
     "StartDrawPhase", "StartClockPhase", "StartMainPhase", "StartClimaxPhase",
     "StartAttackPhase", "StartEncoreStep", "StartEncorePhase", "StartMyEncoreStep",
@@ -53,18 +81,21 @@ KNOWN_TIMINGS = {
     "OnEndOfOpponentsAttack", "OnEndOfBattleOpponentsAttack",
     # reverse / rest / stand
     "OnReversed", "OnReversedInBattle", "OnReverseOpponent", "OnOpponentReverse",
-    "OnReverseOpponent_Conditional", "OnOtherReversed", "OnOtherOpponentReversed",
-    "OnAnyOpponentReversed", "OnOpponentRest", "OnRested", "OnStand",
+    "OnReverseOpponent_Conditional", "OnOtherReversed", "OnOtherReversedCardRested",
+    "OnOtherOpponentReversed", "OnOpponentReversedCardRested",
+    "OnAnyOpponentReversed", "OnOpponentRest", "OnRested",
+    "OnRestedFromReversed", "OnRestedFromStanding", "OnStand",
     "OnOtherRest", "OnOtherStand", "OnRestedToPayActCost", "OnRestedToPayAutoCost",
-    "OnRestedFromReversed", "OnRestedFromStanding",
-    # damage / trigger
+    # damage / trigger / heal
     "OnDamageCancel", "OnDamageCanceled", "OnDamageNotCanceled", "OnReceiveDamage",
     "OnCancel", "OnOpponentReceiveDamage", "OnOpponentCancel",
+    "OnDamageDealtByCharacterFacingThisCanceled",
+    "OnDamageDealtByCharacterFacingThisNotCanceled",
+    "OnHealToWaitingRoom", "OnOpponentHealToWaitingRoom",
     "OnTriggerCheck", "OnTriggerCheckClimax", "OnThisTriggerCheck",
     "OnOpponentTriggerCheck",
     # other
-    "OnCardEntersClock", "OnCardMoves", "OnGainMarker", "OnLoseMarker",
-    "OnCardSentFromAToB", "OnOpponentCardSentFromAToB", "OnSentFromAToB",
+    "OnCustomEvent", "OnOpponentEffectResolves",
     "Encore", "Shift",
 }
 
@@ -147,6 +178,15 @@ def main():
     block = None
     brace = 0
     cards = 0
+    custom_icons = set()
+    custom_depth = 0
+    custom_active = False
+
+    for raw in lines:
+        s = strip_comment(raw).strip()
+        m = re.match(r"^CustomTriggerIcon\s+(\S+)", s)
+        if m:
+            custom_icons.add(m.group(1))
 
     def report(kind, line_no, msg):
         key = f"{path}:{line_no}: {msg}"
@@ -156,6 +196,23 @@ def main():
         line = strip_comment(raw).strip()
         if not line:
             continue
+
+        if block is None:
+            if custom_active:
+                custom_depth += line.count("{") - line.count("}")
+                if custom_depth <= 0:
+                    custom_active = False
+                    custom_depth = 0
+                continue
+            if re.match(r"^CustomTriggerIcon\b", line) or re.match(r"^CustomTriggerSoul\b", line):
+                continue
+            if re.match(r"^CustomTriggerEffect\b", line):
+                custom_active = True
+                custom_depth = line.count("{") - line.count("}")
+                if custom_depth <= 0 and "{" in line:
+                    custom_active = False
+                    custom_depth = 0
+                continue
 
         m = re.match(r"^(Character|Event|Climax):\s*(\S+)\s*$", line)
         if m:
@@ -170,7 +227,7 @@ def main():
             continue
 
         if block is None:
-            if line not in ("", "}"):
+            if line not in ("", "}") and not custom_active:
                 report("warning", idx, "content outside a card block")
             continue
 
@@ -205,7 +262,7 @@ def main():
         m = re.match(r"Auto:\s*(.+)$", line)
         if m:
             timing_part = m.group(1).strip()
-            if "Encore" in timing_part:
+            if re.match(r"^(?:Encore|EnCore)(?:\s|$)", timing_part):
                 continue
             for timing in timing_part.split("|"):
                 timing = timing.split()[0]
@@ -214,7 +271,7 @@ def main():
                     report(kind, idx, f"unknown Auto timing: {timing}")
 
         m = re.match(r"Trigger\s+(\S+)", line)
-        if m and m.group(1) not in TRIGGER_ICONS:
+        if m and m.group(1) not in TRIGGER_ICONS and m.group(1) not in custom_icons:
             report("warning", idx, f"unknown Trigger icon: {m.group(1)}")
 
         for word, suggestion in DEPRECATED.items():
@@ -222,23 +279,25 @@ def main():
                 report("warning", idx, f"deprecated {word}: {suggestion}")
 
         if re.match(r"If\b", line):
-            nxt = ""
-            for j in range(idx, min(idx + 3, len(lines))):
-                candidate = strip_comment(lines[j]).strip()
-                if candidate:
-                    nxt = candidate
-                    break
-            if nxt != "{":
-                report("warning", idx, f"If without following {{: {line[:80]}")
-        if line == "Else":
-            nxt = ""
-            for j in range(idx, min(idx + 3, len(lines))):
-                candidate = strip_comment(lines[j]).strip()
-                if candidate:
-                    nxt = candidate
-                    break
-            if nxt != "{":
-                report("warning", idx, "Else without following {")
+            if not line.rstrip().endswith("{"):
+                nxt = ""
+                for j in range(idx, min(idx + 3, len(lines))):
+                    candidate = strip_comment(lines[j]).strip()
+                    if candidate:
+                        nxt = candidate
+                        break
+                if nxt != "{":
+                    report("warning", idx, f"If without following {{: {line[:80]}")
+        if re.match(r"^Else\b", line):
+            if not line.rstrip().endswith("{"):
+                nxt = ""
+                for j in range(idx, min(idx + 3, len(lines))):
+                    candidate = strip_comment(lines[j]).strip()
+                    if candidate:
+                        nxt = candidate
+                        break
+                if nxt != "{":
+                    report("warning", idx, "Else without following {")
 
         if macros is not None:
             for m in re.finditer(r"\*([A-Za-z0-9_]+)(?:\(([^)]*)\))?", line):

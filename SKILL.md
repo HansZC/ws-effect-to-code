@@ -39,6 +39,7 @@ Turn TCGToolWS card JSON (or raw Chinese card text) into valid CyberWS `CardData
 
 5. **Cross-check**
    - If an existing CyberWS `CardData.txt` exists, compare name, trigger, cost, power, soul, and effect intent.
+   - **Arbitration rule:** when JSON and an official CyberWS card table conflict (name, power, count, text), prefer the official card table for the target ID, keep using JSON for cards absent from it, and explicitly report every conflict. Official tables are not perfect either (placeholders/typos exist), so cross-check suspicious values instead of silently copying either side.
    - TCGToolWS names can be newer/more accurate than old CardData; confirm before overwriting.
 
 ## Input: TCGToolWS JSON
@@ -73,9 +74,20 @@ Mapping rules:
 | `effect` `<br>` | split into clauses |
 | `<img src="/effect-icons/X.webp">` | icon mapping below |
 | `【LINK】` | `Trait1 Link` + `Text` |
-| `【CX联动】` | `Combo <climax name>` + `If Climax ...` |
-| `【反击】` | `Counter` on event |
+| `【CX联动】` | `Combo <climax name>` (multiple names: `Combo A\|B`) + `Auto: OnSpecificClimaxPlay <climax name>` (preferred); if the ability also triggers on 攻击时/结束时/战斗对手倒置时, use that timing + `If Climax <name>`; if the text only discards a named climax from hand as cost, use the actual timing + cost instead of forcing `If Climax` |
+| `【反击】` | `Counter` on event (character backup uses `Backup N` / `Act_Backup`, never `Counter`) |
+| `变身` / `CHANGE` | `Auto: <timing>` + `PayCost SendSelf Hand/WaitingRoom` + `SearchLocationForTargets ...` + `Change` |
+| `SHIFT` | `Auto: Shift { If Compare MyLevel N OrMore { Shift } }` or `*ClockShift(LEVEL,COLOR)` (different from 变身/CHANGE) |
+| 所有区域此卡获得触发标记 X | header `ConditionalTrigger <Icon> <condition>` e.g. `ConditionalTrigger Choice LocationContains Climax 1 HasTrigger Choice` |
+| 角色/战斗对手不能再演 | `GainSpecialEffect CannotEncoreThis` (single-card; not player-level `BlockEncore`/`BlockOpponentEncore`) |
+| 此卡可以攻击对手后列角色 | `GainSpecialEffect CanAttackBackstage` |
+| 特殊费用助太刀 | `Backup N` + `Auto: OnUseThisCardsBackup` + `Quick`/`ActivationRequirement` (or full `Act_Backup`) |
 | `助太刀N 等级M` | `Backup N` or `Act_Backup` + `ActivationRequirement` |
+| `记忆` | `Cont: Memory` (cont) / `InMemory` suffix (auto/act) — not the same |
+| `经验` | `Compare Experience N ...` or `Cont: LevelGiveAllYourCards` + `InLevel` for an experience card |
+| `绊` | `With BOND` condition / `Bond <name>` action — BOND is a marker, not a trait |
+| 0 费手牌使用（弃指定卡） | `HandAction Send 1 WaitingRoom NameEquals <卡名> { TargetSelf; PlaceOnStage ... }` + `ActivationRequirement` |
+| 跨效果记住选择 | `RememberTargets` + later `TargetRemembered` / `RememberedByThisCard` (not `SaveTargets`) |
 
 Climax icons:
 
@@ -85,9 +97,18 @@ Climax icons:
 | `standby` | `*StandbyClimax` |
 | `salvage` | `*DoorClimax` |
 | `soul` + count 2 | `*2SoulClimax` |
-| `gate`/`book`/`bar`/`bag`/`shot`/`wind` | corresponding `*...Climax` |
+| `gate` | `*GateClimax` |
+| `draw` or `book` | `*BookClimax` |
+| `treasure` or `bar` | `*BarClimax` |
+| `stock` or `bag` | `*BagClimax` |
+| `bounce` or `wind` | `*WindClimax` |
+| `shot` | `*ShotClimax` |
+| `recovery` | `Trigger Recovery` + file-level `CustomTriggerIcon Recovery` / `CustomTriggerEffect Recovery { ... }` — **never** `*DoorClimax` |
+| `focus` | `Trigger Focus` + file-level `CustomTriggerIcon Focus` / `CustomTriggerEffect Focus { ... }` |
 
-> Do not add `Trigger Soul` to a `standby` climax merely because `trigger_soul_count=1`; `*StandbyClimax` already defines the trigger.
+> Do not add `Trigger Soul` to a `standby` climax merely because `trigger_soul_count=1`; `*StandbyClimax` already defines the trigger. Custom triggers (`recovery`, `focus`) need file-level definitions before the first card; see `references/effect-dsl.md` section 3.5.
+>
+> Color: climax macros such as `*ChoiceClimax`, `*StandbyClimax`, `*DoorClimax`, `*GateClimax`, `*BarClimax`, `*BookClimax`, `*BagClimax`, `*WindClimax`, `*ShotClimax` set their own color in CommonEffects; official CardData usually omits `Color` for these. `*2SoulClimax` / `*1K1Climax` do not set color, so keep `Color`. When a custom trigger (`Recovery`/`Focus`) is used, write `Color` explicitly if the card has one.
 
 ## Quick syntax rules
 
@@ -95,16 +116,48 @@ Climax icons:
 - Effect kinds: `Cont:` / `Auto:` / `Act:` / `Effect:` / `Act_Backup:` / `HandAction`.
 - `PayCost` is optional; `ForcePayCost` is forced.
 - `&&` = AND; `&&&` = high-priority AND / PayCost separator; `||` = OR; `|` = list OR.
-- `IfTarget` checks the first target; `IfOther` checks the triggering card; avoid deprecated `IfThatCard`.
+- `IfTarget` checks the first target; `IfOther` checks the triggering card; `IfOwner` checks from the cont source card; `MyCard` checks ownership; avoid deprecated `IfThatCard`.
 - `TargetLocation`/`TargetTop`/`TargetBottom` → `NarrowTargets` → `ChooseCharacterFromTargets` (or `_Optional` / `ChooseCharactersFromTargets`).
 - `SearchLocationForTargets` does **not** reveal or shuffle; `SearchDeck` does.
 - `Reveal` returns cards; `RevealTargets` does not.
 - `Peek` moves cards to ScryArea; `EndPeek` returns them; `PutTheRestIntoTheWaitingRoom` discards them.
 - `Text` is display-only; the code is authoritative.
-- `Requirement` before an effect; `ActivationRequirement`, `InMemory`, `Alarm`, `Quick`, `Slow`, `TimesPerTurn` after it.
+- `Requirement` before an effect; `ActivationRequirement`, `InMemory`, `Alarm`, `InLevel`, `Quick`, `Slow`, `TimesPerTurn` after it.
 - `Army` = unlimited copies of the same name, not a combat keyword.
 - `PlaceOnStage [EmptySlot] [AllowCenter] [AllowBackstage] [Rested]`.
 - `Act_Backup: N` — N is the stock cost; power is in `GainPower`.
+- Location granularity: `Stage`, `CenterStage`, `MiddleCenterStage`, `LeftCenterStage`, `RightCenterStage`, `Backstage`, `LeftBackStage`, `RightBackStage`, and `Opponent*` prefixes; `Marker`, `Level`, `Memory`, `Clock`, `Stock`, `ScryArea` are valid locations too.
+
+## High-risk patterns to verify (from real conversions)
+
+- **Battle opponent reversed:** `OnReverseOpponent` / `OnOpponentReverse` (= this card's battle opponent becomes reversed). `OnReversed` = **this card** becomes reversed. Do not mix them.
+- **CX combo:** header `Combo <name>` + `Auto: OnSpecificClimaxPlay <name>` (preferred); if the same ability also depends on attack/end-of-attack/opponent-reverse timing, use `Auto: OnAttack` / `OnEndOfAttack` / `OnReverseOpponent` + `If Climax <name>`. `Auto: OnClimaxPlay` + `If Climax <name>` also exists.
+- **Attack-count cap:** `TargetLocation Stage; GainEffect { Cont: GiveAll { If Compare AttacksThisTurn 3 OrMore { GainSpecialEffect CannotAttack } } }` (after placing, if “cannot attack 4th time”).
+- **Level-gated gained Act/Auto:** `Cont: GiveSelf { If Compare MyLevel 2 OrMore { GainEffect { Act: ... } } }`, not `ActivationRequirement Compare MyLevel ...` on the card's own Act (that changes usable window instead of granting ability).
+- **Specific trigger icon check:** `Auto: OnTriggerCheck { IfOther IsClimax && HasTrigger Gate { ... } }`; `OnTriggerCheckClimax` is only “trigger check reveals any climax”.
+- **“All those milled/revealed cards satisfy X”:** after `Mill N`/`RevealUpTo Deck N`, use `NarrowTargets <cond>` + `If Compare TargetCount N OrMore` (or `Exactly`).
+- **Exact zone count:** `TargetLocation Memory; NarrowTargets NameEquals X; If Compare TargetCount 1 Exactly { ... }`; don't rely on `LocationContains ... &&& LocationContainsOrLess` when exact count is needed.
+- **Put selected card on this card's old position:** either `SearchLocationForTargets ...; If HasTarget { Change }` (CHANGE-style) or `TargetSelf; RememberSlot; ...; PlaceOnRememberedSlot` (does not trigger Change; use when text says just “original position” and source left).
+- **Recovery icon:** `Trigger Recovery` + top-of-file `CustomTriggerIcon Recovery` / `CustomTriggerEffect Recovery { ... }`; not `*DoorClimax`.
+- **Marker under self:** canonical pattern `TargetSelf; SaveTargets; SearchLocationForTargets WaitingRoom 0 1 NameEquals <name>; If HasTarget { Reveal; MarkerTargetsUnderSavedTarget_FaceUp }`.
+- **Memory:** `InMemory` suffix is only for Auto/Act triggered in memory. "While this card is in memory, grant effects" uses `Cont: Memory { If MyCard && ... { GainEffect { ... } } }`. "This card in memory itself gets..." uses `Cont: GiveSelfInMemory` / `Cont: GiveSelfEverywhere`.
+- **Experience card:** `Cont: LevelGiveAllYourCards { ... }` + `InLevel` suffix.
+- **Bond:** `With BOND` / `Bond <name>`; never `HasTrait 絆`.
+- **Remember across effects:** `RememberTargets` → `TargetRemembered` / `RememberedByThisCard`, not `SaveTargets`.
+- **HandAction:** `HandAction Send 1 WaitingRoom NameEquals <card> { TargetSelf; PlaceOnStage ... }` + `ActivationRequirement`, not `GainEffect`.
+- **Double trigger:** `GainSpecialEffect DoubleTrigger`, plus `GainEffect { Auto: OnThisTriggerCheck { ... } TimesPerTurn 1 Quick }` when the text adds a trigger-check effect.
+- **Temporary ability for the turn placed:** official tables often write `Auto: OnPlay { GainEffect { Auto: OnAttack { ... } } }` (or `If PlayedThisTurn` inside `Auto: OnAttack`) rather than adding a separate `Cont`.
+- **In-hand restriction / DeckLimit:** `DeckLimit N` appears in card header when text says “同名卡最多 N 张”; `Requirement StageContains 1 ...` encodes positive “you must have X to play this” from “没有 X 的话不能从手牌使用”.
+- **Cost words:** “休息室 2 张角色卡返回卡组” fee = `PayCost SendFromWaitingRoom 2 Deck IsCharacter` (not `ShuffleFromWaitingRoom`); “直到对手回合结束” = `UntilEndOfOpponentsTurn` before the action; “这个回合中” gained abilities via `GainEffect` last until end of turn.
+- **HasTrait Any:** in macro parameters `Any` means no trait restriction (`HasTrait Any` is generated by macros such as `*Act1RestSelfSalvageBrainstorm(Any)`); write `Any` per macro signature.
+- **ConditionalTrigger / Alarm:** conditional icon gain is a header field (`ConditionalTrigger Choice LocationContains Climax 1 HasTrigger Choice` + optional `Text`); Alarm is a suffix line after an Auto block, not a prefix.
+- **CannotEncoreThis vs BlockEncore:** per-card “that character cannot Encore” uses `GainSpecialEffect CannotEncoreThis`; `BlockEncore`/`BlockOpponentEncore` block the player for the turn.
+- **Backup N:** auto-generates standard backup from card header; add `Auto: OnUseThisCardsBackup`/`Quick`/`ActivationRequirement` for extra effects/limits; special card costs may not be fully expressible — follow reference card table and report.
+- **PlaceOnStage args:** `True` first arg = only empty slot; `False` = any legal position. “任意位置” = `PlaceOnStage False True True False`; “没有角色的位置” = `True True True False`.
+- **Zone exchange:** two cards exchange = establish both targets via `SaveTargets`/`AddCurrentToSavedTargets`/`LoadTargets` then `Exchange`; level↔waiting room shortcut = `*ExchangeCardInLevelWithWaitingRoom(LEVELREQ,WRREQ)`.
+- **Damage cancel same amount:** `Auto: OnDamageCancel { *OptionalBurn(LastDamageGiven) }` (+ `TimesPerTurn 1` if limited).
+- **Marker placement:** both the explicit `TargetSelf + SaveTargets + MarkerTargetsUnderSavedTarget_FaceUp` pattern and direct `Marker_FaceUp`/`Marker_FaceDown` (put current target under this card) are used in official tables; match the official table when available.
+- **Data conflict:** if official code contradicts its own listed Text (known in real sets), follow the Text/JSON effect semantic, add a report note, and don't silently copy the apparent bug.
 
 ## MCP server
 
@@ -126,6 +179,8 @@ Run directly:
 ```bash
 python3 mcp_server.py
 ```
+
+Project registration (already added as `ws-effect-to-code`, stdio, command `python3`, arg `.../mcp_server.py`). Restart the session or open a new one to load it.
 
 The repository includes `.mcp.json` at its root:
 
@@ -170,14 +225,20 @@ Key sections: 4 timings, 5 costs, 6 conditions, 7 targets, 8 actions, 10 macros,
 - `validate_carddata.py` reports 0 errors.
 - Every effect has its `Text` directly after it.
 - No deprecated `ChooseCharacter`/`ChooseCharacters`/`ChooseCard`/`IfThatCard`.
-- Trigger, Combo, Link, Backup, Counter, Memory/Experience are derived from the JSON text/icons, not guessed silently.
-- Complex cards (`Repeat`, `SaveTargets`, `RememberSlot`, `ScheduleEffect`, `MultipleChoiceQuestion`, `GainEffect`) are manually reviewed.
-- JSON names are preserved; differences from old CardData are reported, not silently overwritten.
+- Trigger, Combo, Link, Backup, Counter, Memory/Experience/BOND/HandAction are derived from the JSON text/icons, not guessed silently.
+- Custom triggers (`Recovery`, `Focus`) have file-level `CustomTriggerIcon` / `CustomTriggerEffect` definitions and cards use `Trigger <Name>`.
+- Complex cards (`Repeat`, `SaveTargets`, `RememberTargets`, `RememberSlot`, `ScheduleEffect`, `MultipleChoiceQuestion`, `GainEffect`, `HandAction`, `Cont: Memory`, `Cont: LevelGiveAllYourCards`) are manually reviewed.
+- JSON names are preserved unless the arbitration rule says the official card table overrides; differences from old CardData are reported, not silently overwritten.
 
 ## Pitfalls
 
 - `trigger_soul_count` is not a CyberWS `Trigger` field.
-- `salvage` is CyberWS `Door`, not a CyberWS trigger name.
+- `salvage` is CyberWS `Door`, but `recovery` is **not** Door — it is a custom trigger (`Trigger Recovery` + `CustomTriggerIcon/Effect`).
+- `HasTrait 絆` is wrong for BOND; use `With BOND` or `Bond <name>`.
+- `SaveTargets` does not persist across effects; use `RememberTargets` for "selected by this card's effect" cross-effect memory.
+- `OnReversed` and `OnOpponentReverse`/`OnReverseOpponent` are opposite perspectives.
+- `变身` is CHANGE (`Change`), not `Auto: Shift`; `SHIFT` is the clock-swap keyword.
+- `Counter` belongs to Event headers only; character backups use `Backup` / `Act_Backup`.
 - `all_cards` may contain alternate IDs; choose the main ID unless the target card pool needs variants.
-- Three promo cards (e.g. `MDE/SE45-P01`–`P03`) may be missing from the JSON.
+- Three promo cards (e.g. `MDE/SE45-P01`–`P03`) may be missing from the JSON; official tables may also contain cards absent from the JSON.
 - Effect text is natural language; a deterministic script cannot fully translate it. Use the guide and review complex cards.

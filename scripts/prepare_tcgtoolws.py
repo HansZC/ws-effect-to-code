@@ -30,13 +30,19 @@ ICON_TRIGGER = {
     "choice": "Choice",
     "standby": "Standby",
     "salvage": "Door",
+    "door": "Door",
     "gate": "Gate",
     "book": "Book",
+    "draw": "Book",
     "bar": "Bar",
+    "treasure": "Bar",
     "bag": "Bag",
+    "stock": "Bag",
     "shot": "Shot",
     "wind": "Wind",
-    "door": "Door",
+    "bounce": "Wind",
+    "focus": "Focus",
+    "recovery": "Recovery",
 }
 ICON_MACRO = {
     "choice": "*ChoiceClimax",
@@ -45,11 +51,17 @@ ICON_MACRO = {
     "door": "*DoorClimax",
     "gate": "*GateClimax",
     "book": "*BookClimax",
+    "draw": "*BookClimax",
     "bar": "*BarClimax",
+    "treasure": "*BarClimax",
     "bag": "*BagClimax",
+    "stock": "*BagClimax",
     "shot": "*ShotClimax",
     "wind": "*WindClimax",
+    "bounce": "*WindClimax",
 }
+CUSTOM_TRIGGER_ICONS = {"recovery", "focus"}
+UNKNOWN_ICON_NOTE = "unknown/new climax icon {icon}: check official CardData before mapping"
 
 
 def clean_effect(value: str) -> str:
@@ -90,14 +102,36 @@ def extract_icons(effect: str):
 
 
 def extract_combo_names(effect: str):
-    # Prefer quoted names near 高潮区有 / CX联动; fall back to all quoted names.
+    # Only parse lines whose own ability marker is 【CX联动】 near the start
+    # (not text inside quotes such as "the 【CX联动】 of <card>"), then take the
+    # quoted name directly linked to 高潮区. Never fall back to arbitrary quotes.
     names = []
-    for m in re.finditer(r"高潮区有[^「『\n]*[「『]([^」』]+)[」』]", effect):
-        names.append(m.group(1))
-    if not names and "【CX联动】" in effect:
-        for m in re.finditer(r"[「『]([^」』]+)[」』]", effect):
-            names.append(m.group(1))
+    for line in effect.splitlines():
+        s = line.strip()
+        pos = s.find("【CX联动】")
+        if pos < 0 or pos > 12:
+            continue
+        if any(ch in s[:pos] for ch in "「」『』《》"):
+            continue
+        tail = s[pos + len("【CX联动】"):]
+        found = None
+        for pat in (
+            r"高潮区有\s*[「『]([^」』]+)[」』]",
+            r"你的?\s*[「『]([^」』]+)[」』][^「」『』]{0,25}?(?:被)?(?:放置到|放置入|放入|移到)[^「」]{0,4}?高潮区",
+            r"[「『]([^」』]+)[」』][^「」『』]{0,25}?(?:被)?(?:放置到|放置入|放入|移到)[^「」]{0,4}?高潮区",
+            r"高潮区(?:的|里|内)?\s*(?:1张|一张)?\s*[「『]([^」』]+)[」』]",
+        ):
+            m = re.search(pat, tail)
+            if m:
+                found = m.group(1)
+                break
+        if found:
+            names.append(found)
     return list(dict.fromkeys(names))
+
+
+def extract_quoted_traits(effect: str):
+    return [t for t in re.findall(r"《([^》]+)》", effect)]
 
 
 def extract_backup(effect: str):
@@ -111,7 +145,11 @@ def trigger_guess(type_en: str, icons, soul_count):
     if type_en == "Character":
         return "Soul" if (soul_count or 0) >= 1 else None
     if type_en == "Climax":
-        for icon in ("choice", "standby", "salvage", "door", "gate", "book", "bar", "bag", "shot", "wind"):
+        for icon in (
+            "choice", "standby", "salvage", "door", "gate", "book", "draw",
+            "bar", "treasure", "bag", "stock", "shot", "wind", "bounce",
+            "focus", "recovery",
+        ):
             if icon in icons:
                 return ICON_TRIGGER[icon]
         if (soul_count or 0) >= 2:
@@ -124,13 +162,15 @@ def trigger_guess(type_en: str, icons, soul_count):
 def suggest_macros(type_en: str, effect: str, icons, soul_count):
     out = []
 
-    # Climax macros first.
+    # Climax: only climax macros / custom trigger notes; do not scan its
+    # reminder text for generic macros like *OptionalDraw.
     if type_en == "Climax":
         for icon in icons:
             if icon in ICON_MACRO:
                 out.append(ICON_MACRO[icon])
-        if not out and (soul_count or 0) >= 2:
+        if not out and not any(icon in CUSTOM_TRIGGER_ICONS for icon in icons) and (soul_count or 0) >= 2:
             out.append("*2SoulClimax")
+        return list(dict.fromkeys(out))
 
     if "对手全部的角色" in effect and "再演" in effect:
         out.append("*GiveAllOpponentsEncore2")
@@ -141,15 +181,52 @@ def suggest_macros(type_en: str, effect: str, icons, soul_count):
     ):
         out.append("*ClimaxExchange")
 
-    if "自己的卡组找至多1张" in effect and "加入手牌" in effect and "角色卡" in effect:
-        traits = re.findall(r"《([^》]+)》", effect)
-        if traits:
-            out.append("*DropSearch(" + "|".join(dict.fromkeys(traits)) + ")")
+    lines = effect.splitlines()
+    for line in lines:
+        # DropSearch: cost + OnPlay search must belong to the same clause/line.
+        if (
+            "自己的卡组找至多1张" in line
+            and "加入手牌" in line
+            and "角色卡" in line
+            and "从手牌放置到舞台时" in line
+            and re.search(r"手牌中?1张(?:卡)?放置到休息室|1张手牌放置到休息室", line)
+        ):
+            traits = extract_quoted_traits(line)
+            if traits:
+                out.append("*DropSearch(" + "|".join(dict.fromkeys(traits)) + ")")
 
-    if "时计区顶1张卡放置到休息室" in effect and "可以" in effect:
+    # Heal/stock-heal: require SELF clock wording; "opponent clock top to WR"
+    # is not a heal and must not suggest *OptionalHeal.
+    if (
+        re.search(r"自己(?:的)?时计区顶(?:至多)?1张卡?(?:放置到|送入)休息室", effect)
+        and "可以" in effect
+        and not re.search(r"手牌1张(?:卡)?放置到休息室", effect)
+    ):
         out.append("*OptionalHeal")
-    if "抽1张卡" in effect and "可以" in effect:
-        out.append("*OptionalDraw")
+    if (
+        re.search(r"时计区顶(?:至多)?1张卡?(?:放置到|送入)库存区", effect)
+        and "手牌" in effect
+        and "休息室" in effect
+    ):
+        out.append("*StockHealer")
+    if re.search(r"看自己卡组顶1张卡[^。]{0,20}卡组顶[或或]休息室", effect):
+        out.append("*Scry")
+    if re.search(r"看自己卡组顶1张卡[^。]{0,20}卡组底", effect):
+        out.append("*ScryToBottom")
+    if re.search(r"休息室(?:的|里)?高潮卡(?:在|有)?2张以下", effect) and "等级-1" in effect:
+        out.append("*EarlyPlay2OrLessClimax")
+    if re.search(r"看自己卡组顶1张卡", effect) and "卡组底" in effect:
+        out.append("*ScryToBottom")
+    # OptionalDraw only if the draw is not inside a paid cost wrapper.
+    for line in lines:
+        if (
+            "抽1张卡" in line
+            and "可以" in line
+            and "支付" not in line
+            and "你选择自己的1张手牌" not in line
+            and not re.search(r"抽了的话|这样做的话", line)
+        ):
+            out.append("*OptionalDraw")
     if re.search(r"再演\s*[\[［(（][^\]]{0,60}手牌", effect):
         out.append("*HandEncore")
     if re.search(r"再演\s*[\[［(（][^\]]{0,60}卡组顶", effect):
@@ -177,6 +254,22 @@ def convert_card(card_id: str, raw: dict):
         notes.append("climax has no icon and soul count 0: confirm trigger manually")
     if type_en == "Climax" and "standby" in icons and soul_count == 1:
         notes.append("standby climax with soul_count=1: do not add Trigger Soul; *StandbyClimax already defines it")
+    for icon in icons:
+        if icon not in ICON_TRIGGER and icon not in ("soul",):
+            notes.append(UNKNOWN_ICON_NOTE.format(icon=icon))
+    for icon in icons:
+        if icon in CUSTOM_TRIGGER_ICONS:
+            name = ICON_TRIGGER[icon]
+            notes.append(
+                f"custom trigger icon '{name}': define CustomTriggerIcon {name} and "
+                f"CustomTriggerEffect {name} {{ ... }} at the top of CardData, and use "
+                f"Trigger {name}; do NOT map {icon} to *DoorClimax"
+            )
+        elif type_en != "Climax" and icon != "soul":
+            notes.append(
+                f"effect text references icon '{icon}' on a non-climax card: "
+                f"this is NOT the card's own trigger; use ConditionalTrigger/HasTrigger if applicable"
+            )
 
     suggested_traits = list(traits)
     if ("【LINK】" in effect or "【Link】" in effect) and "Link" not in suggested_traits:
@@ -200,11 +293,15 @@ def convert_card(card_id: str, raw: dict):
         "trigger_guess": trigger_guess(type_en, icons, soul_count),
         "icons": list(dict.fromkeys(icons)),
         "flags": {
-            "counter": "【反击】" in effect,
+            # Counter is an Event header only; character 【起】【反击】助太刀 uses Backup/Act_Backup.
+            "counter": type_en == "Event" and "【反击】" in effect,
+            "backup_text": "助太刀" in effect,
             "link": "【LINK】" in effect or "【Link】" in effect,
-            "memory": "记忆" in effect,
-            "experience": "经验" in effect,
+            "memory": "记忆" in effect or "MEMORY" in effect,
+            "experience": "经验" in effect or "EXPERIENCE" in effect,
+            "bond": "绊" in effect or "BOND" in effect,
             "combo": combo_names,
+            "custom_triggers": [ICON_TRIGGER[i] for i in icons if i in CUSTOM_TRIGGER_ICONS],
         },
         "backup": backup,
         "suggested_macros": suggest_macros(type_en, effect, icons, soul_count),

@@ -134,7 +134,7 @@ EndCard
 | `SharedDeckLimit` | `SharedDeckLimit 卡名` | 与另一张卡共享 4 张上限 |
 | `Trait1/2/3` | `Trait1 音楽` | 特征 |
 | `Trigger` | `Trigger Soul` 等 | 触发图标；角色常用 `Soul` |
-| `Backup` | `Backup 2000` | 简单助太刀：自动生成同费用/同等级限制的助太刀效果 |
+| `Backup` | `Backup 2000` | 简单助太刀：自动生成与卡头同费用/同等级限制的助太刀效果；特殊自费/额外效果用 `Auto: OnUseThisCardsBackup` + `ActivationRequirement` 补足，或改完整 `Act_Backup` |
 | `Counter` | `Counter` | 事件卡可在反击步骤使用 |
 | `Requirement` | `Requirement 条件` | 打出条件；放在效果块前 |
 | `ActivationRequirement` | `ActivationRequirement 条件` | 起动/助太刀的发动条件；放在效果块后 |
@@ -146,13 +146,13 @@ EndCard
 | `InWaitingRoom` | `InWaitingRoom` | 上面的自动效果在休息室触发 |
 | `InLevel` | `InLevel` | 上面的自动/起动效果在等级区触发 |
 | `InHand` | `InHand` | 上面的起动能力从手牌使用 |
-| `Tag` | `Tag Encore` | 给 AI 的标签；官方已标记过时，可不写 |
+| `Tag` | `Tag WantOpponentReverse` | 给 AI 的辅助标签（如 `WantOpponentReverse`）；不影响规则，但官方参考卡表有则应保留 |
 | `Clone` | `Clone 卡号` | 复制另一张卡（除图像和 ID）；替代异画 |
-| `ConditionalTrigger` | `ConditionalTrigger 图标 条件` | 满足条件时获得触发图标 |
+| `ConditionalTrigger` | `ConditionalTrigger Choice LocationContains Climax 1 HasTrigger Choice` | 满足条件时这张卡（含所有区域）获得触发图标；图标带魂触发时用 `LoneStandby`/`LoneGate` 等 |
 | `CustomTriggerIcon` | `CustomTriggerIcon 名称` | 自定义触发图标（Blau/mod） |
 | `CustomTriggerEffect` | `CustomTriggerEffect { ... }` | 自定义触发图标的效果 |
 | `CustomTriggerSoul` | `CustomTriggerSoul` | 自定义触发图标附带魂触发 |
-| `HandAction` | `HandAction 费用` | 替代打出方式；里面写放置自身/打出手牌的代码；费用含弃卡时注意不要弃到自身 |
+| `HandAction` | `HandAction Send 1 WaitingRoom NameEquals <卡名>` | 替代打出方式；后面直接跟 `{ TargetSelf; PlaceOnStage ... }`；用 `ActivationRequirement` 检查等级/颜色；弃牌费用不能弃到自身 |
 | `Quick` | `Quick` | 上面的自动效果立即结算，不询问顺序 |
 | `Slow` | `Slow` | 上面的自动效果最后结算，不询问顺序 |
 | `Instant` | `Instant` | 上面的效果最先结算，无视回合玩家优先权 |
@@ -168,6 +168,21 @@ EndCard
 - `EffectText` 与 `Text` 类似，但**不会显示在卡牌预览**；用于“同一个效果被多个条件复用”的情况。
 - 一个效果可以有多行 `Text`，引擎会拼接显示；不要把关键代码写进 `Text`。
 - `Text` 可以包含 HTML 标签（如 `<b>ASSIST</b>`），引擎会按 HTML 显示；照抄即可。
+
+### 2.2 区域名（Location）粒度
+
+不要只写 `Stage` / `Backstage` 粗粒度；引擎支持以下精细位置：
+
+| 类别 | 可用区域名 |
+|---|---|
+| 己方舞台 | `Stage`、`CenterStage`（前列整行）、`LeftCenterStage`、`MiddleCenterStage`、`RightCenterStage`、`Backstage`（后列整行）、`LeftBackStage`、`RightBackStage` |
+| 对手舞台 | `OpponentStage`、`OpponentCenterStage`、`OpponentLeftCenterStage`、`OpponentMiddleCenterStage`、`OpponentRightCenterStage`、`OpponentBackstage`、`OpponentLeftBackStage`、`OpponentRightBackStage` |
+| 其他己方区域 | `Deck`、`WaitingRoom`、`Hand`、`Clock`、`Stock`、`Level`、`Memory`、`Climax`、`Marker`、`ScryArea` |
+| 对手其他区域 | `OpponentDeck`、`OpponentWaitingRoom`、`OpponentHand`、`OpponentClock`、`OpponentStock`、`OpponentLevel`、`OpponentMemory`、`OpponentClimax`、`OpponentMarker`、`OpponentScryArea` |
+
+- `InLocation CenterStage` = 位于前列任意位置；`InLocation MiddleCenterStage` = 正好在中央前列。
+- `TargetLocation CenterStage` = 目标为前列全员；`TargetLocation Marker` = 这张卡下方的标记。
+- `LocationContains CenterStage 1 ...` 检查前列有 1 张以上；`LocationContainsOrLess CenterStage 0 ...` 常用于“前列没有其他角色”。
 
 ---
 
@@ -257,6 +272,71 @@ Text 【自】这张卡从手牌放置到高潮区时，你从自己的休息室
 EndCard
 ```
 
+### 3.5 自定义触发（CustomTriggerIcon / CustomTriggerEffect）
+
+部分新图标（如 `Recovery` 治、`Focus` 集）不是内置触发名，必须**在文件最顶部、第一张卡之前**定义；卡牌用 `Trigger <图标名>`。文件级定义在所有卡牌之外。
+
+```text
+CustomTriggerIcon Recovery
+CustomTriggerEffect Recovery
+{
+    Question 是否回复血量或选择费用0的角色卡返回手牌？
+    If Yes
+    {
+        MultipleChoiceQuestion 以下2个效果中你选择1个执行。\n1.你将时计区底至多1张卡，放置到休息室。\n2.你从休息室选择至多1张费用0的角色卡，返回手牌。|1|2
+        If Answer 0
+        {
+            Question 是否回血?
+            If Yes
+            {
+                TargetBottom Clock 1
+                MoveCard WaitingRoom
+            }
+        }
+        If Answer 1
+        {
+            SearchWaitingRoom IsCharacter && Compare ThatCardsCost 0 OrLess
+        }
+    }
+}
+
+Climax: PRS/S138-056
+Name BE YOUR TRUE MIND.
+Color G
+Trigger Recovery
+Text 「治」这张卡被触发时，你将自己时计区底至多1张卡，放置到休息室或者，选择自己休息室至多1张费用为0的角色卡，返回手牌。
+Cont: GiveAll
+{
+    GainPower 1000
+    GainSoul 1
+}
+Text 【永】你的全部角色战斗力+1000，灵魂值+1。
+EndCard
+```
+
+- `Focus` 同理：`CustomTriggerIcon Focus` + `CustomTriggerEffect Focus { ... }` + 卡头 `Trigger Focus`。
+- 其他卡可以用 `HasTrigger Recovery` / `HasTrigger Focus` 检查这些图标。
+- 可加 `CustomTriggerSoul` 给自定义图标附带魂触发；默认没有。
+- **不要**把 `recovery` 高潮写成 `*DoorClimax`：Recovery（回血/费用 0 角色回手）与 Door（休息室角色回手）语义不同。
+
+### 3.6 关键词：CHANGE / 变身 / SHIFT / 助太刀
+
+- **CHANGE / 变身（中文/日文文本写“变身”“CHANGE”）**：通常是自动能力，在对应时机（常见 `StartClimaxPhase`）支付费用把此卡返回手牌/送休息室，再从手牌选 1 张符合条件的卡放到此卡原来的位置：
+
+```text
+Auto: StartClimaxPhase
+{
+    PayCost SendSelf Hand
+    {
+        SearchLocationForTargets Hand 0 1 HasTrait Quintuplets
+        Change
+    }
+}
+```
+
+- **SHIFT（换时计区卡）** 是另一个关键词，用 `Auto: Shift { If Compare MyLevel N OrMore { Shift } }`，或直接 `*ClockShift(LEVEL,COLOR)`。不要把它和“变身/CHANGE”混用。
+- **助太刀**：角色卡头 `Backup N` 会按卡头费用/等级自动生成标准助太刀。若卡文有特殊费用（如“手牌中此卡公开放到卡组底”），官方参考卡表可能仍写 `Backup N`，另加 `Auto: OnUseThisCardsBackup`、`Quick`、`ActivationRequirement` 等；无法完全表达时保留参考写法并在注释/报告中说明。角色卡不要加 `Counter`。
+
 ---
 
 ## 4. 常用时机（Auto 标签）
@@ -316,7 +396,7 @@ EndCard
 | `OnDrawCard` / `OnOpponentDrawCard` | 你/对手抽牌时 |
 | `OnClimaxPlay` | 你打出高潮时 |
 | `OnOpponentClimaxPlay` | 对手打出高潮时 |
-| `OnSpecificClimaxPlay [卡名]` | 你打出指定高潮时 |
+| `OnSpecificClimaxPlay [卡名]` | 你打出指定高潮时；CX 联动首选写法（卡头同时写 `Combo [卡名]`） |
 | `FirstTurnOfGame`（条件） | 游戏第一回合、你是先攻 |
 
 ### 4.4 攻击
@@ -347,10 +427,10 @@ EndCard
 
 | 时机 | 含义 |
 |---|---|
-| `OnReversed` | 这张卡倒置时 |
+| `OnReversed` | **这张卡**倒置时（不是战斗对手） |
 | `OnReversedInBattle` | 这张卡在战斗中倒置时 |
-| `OnReverseOpponent` | 这张卡的战斗对手倒置时 |
-| `OnOpponentReverse` | 同上；样本中使用的别名 |
+| `OnReverseOpponent` | **这张卡的战斗对手**倒置时（官方常用） |
+| `OnOpponentReverse` | 同上；与 `OnReverseOpponent` 同义的常用写法，二者不要与 `OnReversed` 混淆 |
 | `OnReverseOpponent_Conditional [条件]` | 指定条件的战斗对手倒置时 |
 | `OnOtherReversed` | 你的其他角色倒置时 |
 | `OnOtherOpponentReversed` | 你的其他角色的战斗对手倒置时 |
@@ -397,7 +477,11 @@ EndCard
 | `OnCardMoves` | 任意卡因效果移动舞台位置时 |
 | `OnGainMarker` | 这张卡获得标记时 |
 | `OnLoseMarker` | 这张卡的标记离开时 |
+| `OnCustomEvent [事件名]` | 由 `TriggerCustomEvent [事件名]` 触发的自定义事件（配合 `GainEffect` 使用） |
+| `Shift` | SHIFT 关键词能力（主要阶段开始时把手牌同色卡与时计区此卡交换；内部写 `Shift` 命令） |
 | `Encore [费用]` | 再演能力（必须空块） |
+
+> 常见混淆：`OnReversed` = 自身倒置；`OnReverseOpponent` / `OnOpponentReverse` = 战斗对手倒置；`OnOtherOpponentReversed` = 其他己方角色的战斗对手倒置。写错会造成语义相反。
 
 ---
 
@@ -445,7 +529,7 @@ EndCard
 | `MarkerOtherUnderThis_FaceUp [N] [条件]` | 同上，表侧 |
 | `ShuffleFromWaitingRoom [N] [条件]` | 把休息室 N 张满足条件的卡洗回卡组 |
 | `HandStock` | 把手牌 1 张放入库存（不公开） |
-| `SendFromWaitingRoom [N] [Location] [条件]` | 把休息室 N 张满足条件的卡送到指定区域 |
+| `SendFromWaitingRoom [N] [Location] [条件]` | 把休息室 N 张满足条件的卡送到指定区域（例：休息室 2 张角色卡洗回卡组 = `PayCost SendFromWaitingRoom 2 Deck IsCharacter`） |
 | `SendFromWaitingRoomToBottom [N] [Location] [条件]` | 同上，送到指定区域底部 |
 | `SendFromMemoryToWaitingRoom [N] [条件]` | 把回忆区 N 张满足条件的卡送到休息室 |
 | `SendFromLocationToLocation [From] [To] [N] [ToTop] [条件]` | 通用区域移动费用 |
@@ -517,9 +601,11 @@ PayCost Resonate “りんごが大好きニューフェイス”フレイア &&
 | `HasTarget` | 当前目标列表非空 |
 | `IfTarget [条件]` | 从目标列表第一张的角度判断；没有目标为假 |
 | `IfOther [条件]` | 从触发这个自动效果的卡的角度判断 |
+| `IfOwner [条件]` | 从**永续效果所属的卡**的角度判断（`Cont` 作用到别人时用） |
+| `MyCard` | 这张被影响的卡属于你（多用于 `Cont: Memory` 等全局作用域过滤己方卡） |
 | `IfThatCard [条件]` | 旧写法；官方已标记为易混淆，新代码用 `IfTarget` |
-| `Compare [值A] [值B] [OrMore/OrLess/Exactly/GreaterThan/LessThan]` | 比较两个值 |
-| `StageContains [N] [条件]` | 你的舞台上有 N 个以上满足条件的角色 |
+| `Compare [值A] [值B] [OrMore/OrLess/Exactly/GreaterThan/LessThan]` | 比较两个值；`OrLess`/`OrLower`、`OrMore`/`OrHigher` 均被引擎接受，优先沿用参考卡表写法 |
+| `StageContains [N] [条件]` | 你的舞台上有 N 个以上满足条件的角色；可嵌套 `Compare ThatCardsLevel N OrMore/OrHigher`，如 `StageContains 1 Compare ThatCardsLevel 3 OrMore` |
 | `StageContainsOrLess [N] [条件]` | 你的舞台上有 N 个以下满足条件的角色 |
 | `AllYourCharacters [条件]` | 你舞台所有角色都满足条件；**没有角色时返回 false** |
 | `LocationContains [区域] [N] [条件]` | 指定区域有 N 张以上满足条件的卡 |
@@ -527,12 +613,12 @@ PayCost Resonate “りんごが大好きニューフェイス”フレイア &&
 | `LocationContainsWithDifferentNames [区域] [N] [条件]` | 指定区域有 N 张以上**卡名不同**且满足条件的卡 |
 | `HandContains [N] [条件]` | 手牌有 N 张以上满足条件的卡 |
 | `Climax [卡名]` | 你的高潮区有指定卡名的高潮 |
-| `HasTrait [特征]` | 这张卡有该特征；`\|` 表示 OR；`None` 表示无特征 |
+| `HasTrait [特征]` | 这张卡有该特征；`\|` 表示 OR；`None` 表示无特征；宏参数常传 `Any` 表示无特征限制 |
 | `NameEquals [卡名]` | 卡名完全相同 |
 | `NameContains [字符串]` | 卡名包含该词（整词匹配） |
 | `PrintedNameEquals` / `PrintedNameContains` | 只看印刷名，忽略获得的名字 |
 | `IsClimax` / `IsCharacter` / `IsEvent` | 卡的种类 |
-| `ColorIs` / `IsColor [Red/Green/Blue/Yellow]` | 卡的颜色 |
+| `ColorIs` / `IsColor [Red/Green/Blue/Yellow]` | 卡的颜色；必须写全名 `Red`/`Green`/`Blue`/`Yellow`，不能写单字母（多条件时用 `||`） |
 | `InLocation [区域]` | 这张卡在指定区域 |
 | `OnStage` | 这张卡在舞台 |
 | `CardPosition [Stand/Rest/Reverse]` | 这张卡的配置状态 |
@@ -559,6 +645,13 @@ PayCost Resonate “りんごが大好きニューフェイス”フレイア &&
 | `With [字符串]` | 卡的效果文本包含该字符串（区分大小写，含获得的效果） |
 | `SameNameAsThis` / `SameNameAsTarget` / `SameNameAsSavedTarget` | 同名判断 |
 | `SameNameAsCardInWaitingRoom` | 休息室有同名卡 |
+| `SameTraitAsSavedTarget` | 与 `SaveTargets` 保存的卡至少有 1 个相同特征 |
+| `RememberedByThisCard` | 在 `RememberTargets` 记住的卡列表中（跨效果） |
+| `With BOND` | 卡持有「绊」标记/关键词（**不是** `HasTrait 絆`） |
+| `BondTargetOfSavedTarget` | 是保存目标上写的绊对象卡名 |
+| `TargetsContain [N] [条件]` / `TargetsContainOrLess [N] [条件]` | 目标中有 N 个以上/以下满足条件 |
+| `AllOpponentsReversed` | 对手前列无角色或全部倒置 |
+| `HasAppliedEffect [效果名]` | 是否拥有指定特殊效果（如 `IgnoreColorRequirement`） |
 | `TargetsContain [N] [条件]` | 目标中有 N 个以上满足条件 |
 | `TargetsContainWithDifferentNames [N] [条件]` | 目标中有 N 个以上卡名不同且满足条件 |
 | `Brainstormed [条件]` | 集中翻开的卡中至少有 1 张满足条件 |
@@ -616,7 +709,7 @@ PayCost Resonate “りんごが大好きニューフェイス”フレイア &&
 | `SubtractFromXValue [值/比较值]` | X -= 值 |
 | `MultiplyXValue [值/比较值]` | X *= 值 |
 | `DivideXValue [值/比较值]` | X /= 值（整数） |
-| `SetXToNumberOfCharacters [条件]` | X = 满足条件的己方角色数 |
+| `SetXToNumberOfCharacters [条件]` | X = 满足条件的己方角色数（通常指舞台上；需要限定区域时用 `TargetLocation [区域]` + `NarrowTargets [条件]` + `SetXValue TargetCount`） |
 | `PushX` / `PopX` | 保存/恢复 X |
 | `RandomX [Min] [Max]` | X = 随机整数 |
 | `SetXToLevelsGainedInPastTurns [N]` | X = 过去 N 回合的升级数 |
@@ -719,7 +812,8 @@ If HasTarget
 | `PushTargets` / `PopTargets` | 目标列表入栈/出栈 |
 | `PushSavedTargets` / `PopSavedTargets` | 保存目标入栈/出栈 |
 | `PopAndAddToTargets` | 出栈并加入当前目标 |
-| `RememberTargets` / `TargetRemembered` | 跨效果记住目标（很少用） |
+| `RememberTargets` / `TargetRemembered` | 真正跨效果持久记住目标（“本卡效果选择过的卡”）；不要用 `SaveTargets` 代替 |
+| `TargetLocation Marker` | 这张卡下方的标记（属于此卡的指示物） |
 | `RememberSlot` / `PlaceOnRememberedSlot` | 记住舞台位置 / 放到记住的位置 |
 | `RemoveCurrentFromSavedTargets` | 从保存目标里删掉当前目标 |
 | `AddCurrentToSavedTargets` | 把当前目标加入保存目标 |
@@ -732,7 +826,7 @@ If HasTarget
 | `ChooseCharacterFromTargets_Optional [文本]` | 从舞台目标中**最多选 1 个** |
 | `ChooseCharactersFromTargets [Min] [Max] [文本]` | 从舞台目标中选 Min～Max 个 |
 | `ChooseCardsFromTargets [Min] [Max] [条件]` | 打开搜索窗，从当前目标中选 Min～Max 张；选中的成为新目标 |
-| `OpponentChooseCardsFromTargets` | 对手选 |
+| `OpponentChooseCardsFromTargets [Min] [Max] [条件]` | 对手从当前目标中选 Min～Max 张 |
 | `ChooseMultipleCharacters [Min] [Max] [条件]` | 从双方舞台所有角色中选；**不要当普通选择用** |
 | `ChooseCharacter` / `ChooseCharacters` / `ChooseCard` | 已弃用，避免使用 |
 | `ChooseRandomTarget` | 随机选 1 个当前目标 |
@@ -780,6 +874,61 @@ SearchDeck IsCharacter && Compare ThatCardsLevel 1 OrLess
 
 > `SearchDeck` 已经包含“检索至多 1 张、展示、加入手牌、洗切”。
 
+### 7.5 标记（Marker）与跨效果记忆的标准写法
+
+**标准标记放置（源卡 + 从休息室选卡放到自身下方）：** 用 `TargetSelf` 保存源卡，再把选出的卡放到保存目标下；不要只写 `SearchLocationForTargets ... Marker_FaceUp`，否则标记归属容易错。
+
+```text
+Auto: OnPlay
+{
+    TargetSelf
+    SaveTargets
+    SearchLocationForTargets WaitingRoom 0 1 NameEquals [卡名]
+    If HasTarget
+    {
+        Reveal
+        MarkerTargetsUnderSavedTarget_FaceUp
+    }
+}
+Text ...
+```
+
+> 引擎也支持直接 `Marker_FaceUp`（“把当前目标放到本效果所属卡下方”），例如 `TargetTop Deck 1; Reveal; IfTarget HasTrait ... { Marker_FaceUp }`；但需要明确锚点时优先用上面的 `TargetSelf + SaveTargets + MarkerTargetsUnderSavedTarget_FaceUp` 模式。
+
+**跨效果记住选择（例如登场选 1 个角色，离场时处理它）：**
+
+```text
+Auto: OnPlay
+{
+    TargetLocation Stage
+    NarrowTargets Other
+    ChooseCharacterFromTargets Choose a character.
+    RememberTargets
+}
+Text ...
+Auto: OnSentFromStageToWaitingRoom
+{
+    TargetRemembered
+    NarrowTargets OnStage
+    MoveCard WaitingRoom
+}
+Text ...
+```
+
+- 条件判断用 `RememberedByThisCard`（如 `If StageContains 1 RememberedByThisCard`）。
+- `RememberSlot` / `PlaceOnRememberedSlot` 记住的是**舞台位置**，不跨效果持久；跨效果记住卡使用 `RememberTargets`。
+
+**`SaveTargets` 的常用场景（同一效果内复用目标）：**
+
+```text
+TargetLocation Stage
+ChooseCharacterFromTargets ...
+SaveTargets
+... // 后续对同一目标操作，或用 LoadTargets / AddSavedToCurrentTargets
+```
+
+**Granular locations**：详见 2.2 节。不要用 `FrontRow`/`BackRow`（不存在的名字）；用 `CenterStage` / `Backstage` / `LeftCenterStage` / `MiddleCenterStage` / `RightCenterStage` / `LeftBackStage` / `RightBackStage` 及 `Opponent*` 版本。
+
 ---
 
 ## 8. 动作命令
@@ -800,6 +949,8 @@ SearchDeck IsCharacter && Compare ThatCardsLevel 1 OrLess
 | `ExtraTurn` | 获得一个额外回合 |
 | `WinGame [文本]` / `LoseGame [文本]` | 直接胜利/败北 |
 | `TriggerCheck` | 手动执行一次触发检查 |
+| `TriggerCustomEvent [名称]` | 触发己方舞台/回忆区/时钟顶所有卡的 `OnCustomEvent [名称]` 自动能力 |
+| `Bond [卡名]` | 从休息室选择指定卡名的卡加入手牌（BOND 效果快捷写法，可用 `|` 连接多个卡名） |
 | `LevelUp` | 重复把卡组顶放入时钟直到升级 |
 | `Refresh` / `OpponentRefresh` | 刷新自己/对手卡组 |
 | `StockSwap` | 对手库存全部进休息室，再从卡组顶补同样数量 |
@@ -849,7 +1000,7 @@ SearchDeck IsCharacter && Compare ThatCardsLevel 1 OrLess
 | `PeekTop [区域]` | 看顶 1 张，移到 ScryArea，成为目标 |
 | `PeekBottom [区域] [N]` | 看底 N 张 |
 | `EndPeek` | 把 ScryArea 剩余的卡按原顺序放回卡组顶 |
-| `RevealUpTo [区域] [N]` | 公开顶 N 张，成为目标 |
+| `RevealUpTo [区域] [N]` | 公开顶 N 张，成为目标；与 `Peek` 不同，牌是公开的，后续可直接 `ChooseCardsFromTargets`/`MoveCard`，通常不需要再写 `RevealTargets` |
 | `RevealExactly [区域] [N]` | 公开正好 N 张 |
 | `Reveal` | 把目标暂时移到公开区再放回原位 |
 | `RevealTargets` | 把目标逐张移到公开区并**不再放回**（用于加入手牌前） |
@@ -882,7 +1033,7 @@ SearchDeck IsCharacter && Compare ThatCardsLevel 1 OrLess
 | `LoseTrait [特征]` / `RemoveTrait` | 失去特征 |
 | `GainName [卡名]` | 获得卡名 |
 | `GainColor [颜色]` / `ChangeColor [颜色]` | 获得/改变颜色 |
-| `GainSpecialEffect [效果]` | 获得特殊效果（见 8.8） |
+| `GainSpecialEffect [效果]` | 获得特殊效果（见 8.8）；`CannotUseEvents`/`CannotUseBackup` 常放在自身 `Cont: GiveSelf` 中表示玩家不能从手牌使用事件/助太刀 |
 | `GainEffect { ... }` | 目标获得 `{}` 中定义的完整效果（到回合结束） |
 | `GainEffectUntil [时机] { ... }` | 获得效果直到指定时机；多个时机用竖线分隔 |
 | `DontStand` | 目标在下个竖置阶段不能竖置 |
@@ -903,7 +1054,9 @@ SearchDeck IsCharacter && Compare ThatCardsLevel 1 OrLess
 | 命令 | 含义 |
 |---|---|
 | `UntilEndOfOpponentsTurn` | 让下一条持续到回合结束的修改延长到对手回合结束 |
+| `GainEffectUntil [时机] { ... }` | 目标获得 `{}` 内效果直到指定时机（如 `OnEndOfAttack`） |
 | `ScheduleEffect [时机] { Effect: { ... } }` | 在下次该时机发生一次性效果；即使这张卡离场也生效 |
+| `ApplyEffectToPlayerUntil [效果类型] [结束时机] [条件]` | 给玩家施加持续效果直到指定时机；仅在确有对应官方/参考卡时使用（如 `ReceiveNoDamageFromAutoEffects EndOfOpponentsTurn Phase Climax && Not MyTurn`） |
 | `ScheduleEffectForTargets [时机] { Effect: { ... } }` | 对每个目标分别安排；目标离场则取消 |
 | `ScheduleEffectWithTargets [时机]` | 安排时保留目标 |
 | `ScheduleRepeatingEffect [时机] { Effect: { ... } }` | 到回合结束为止，每次该时机都触发 |
@@ -945,7 +1098,7 @@ PlaceOnStage [Empty Slot] [Allow Center Stage] [Allow Backstage] [Rested]
 
 | 参数 | 含义 |
 |---|---|
-| 第 1 个 | `True` = 必须放在空格；`False` = 可以放在已有角色的格（替换） |
+| 第 1 个 | `True` = **只能**放在空位；`False` = 任意合法位置（包括空位或替换已有角色） |
 | 第 2 个 | `True` = 允许前列中央 |
 | 第 3 个 | `True` = 允许后列 |
 | 第 4 个 | `True` = 以横置状态放置；`False` = 竖置 |
@@ -953,19 +1106,37 @@ PlaceOnStage [Empty Slot] [Allow Center Stage] [Allow Backstage] [Rested]
 常见组合：
 
 ```text
-// 从休息室放到任意位置（可替换），竖置
+// 任意位置（空位或替换），竖置 —— “放到舞台任意位置”
 PlaceOnStage False True True False
 
-// 放到前列空格，竖置
+// 只能放空位（前列），竖置 —— “放到没有角色的位置”
 PlaceOnStage True True False False
 
-// 放到任意位置，横置（待机潮）
+// 只能放空位（任意列），竖置
+PlaceOnStage True True True False
+
+// 只能放到后列空位，竖置（官方宏 *OnAttackMill1PutLevel0OnField 用）
+PlaceOnStage False False True False
+
+// 任意位置，横置（待机潮）
 PlaceOnStage False True True True
 ```
+
+> 若卡文是“放到舞台任意位置”，用 `False True True False`；若是“放到没有角色的位置”，用 `True True True False`（或 `True True False False` 限前列）。部分官方旧卡会省略参数只写 `PlaceOnStage`，新生成代码建议写全四个布尔值。
 
 > 如果引擎版本不同，先跑一张测试卡确认。
 
 ### 8.8 常用 `GainSpecialEffect` 标志
+
+> “这张卡和它的战斗对手都不会倒置”没有单一标志：对目标卡用 `GainEffect`，内部同时定义 `Cont: GiveSelf { GainSpecialEffect CannotBeReversed }` 和 `Cont: GiveFacing { GainSpecialEffect CannotBeReversed }`（官方参考卡表写法）。
+>
+> `CannotUseEvents` / `CannotUseBackup` 常写在自身 `Cont: GiveSelf` 中，表示该卡持有者不能从手牌使用事件/助太刀。
+>
+> “这张卡/战斗对手本回合不能使用再演”是单卡限制：`GainSpecialEffect CannotEncoreThis`。`BlockEncore` / `BlockOpponentEncore` 是**玩家级**的整回合封锁，不要混用。
+>
+> “此卡可以攻击对手后列角色”用 `GainSpecialEffect CanAttackBackstage`；带条件版本可用 `CanAttackBackstageWhere [条件]`。
+>
+> `GainSpecialEffect` 只处理无参数内置效果；有参数效果使用各自命令（如 `GainPower`/`DontStand`/`FreeSideAttack` 等）。
 
 | 标志 | 含义 |
 |---|---|
@@ -989,6 +1160,8 @@ PlaceOnStage False True True True
 | `ReceiveNoDamageFromAutoEffects` | 不受自动效果伤害 |
 | `DoubleTrigger` | 触发步骤执行 2 次触发检查 |
 | `GreatPerformance` | 大活躍（引擎特殊处理） |
+| `CannotEncoreThis` | 这张卡在本回合不能使用再演（单卡限制） |
+| `CanAttackBackstage` | 这张卡可以攻击对手后列角色；带条件版本 `CanAttackBackstageWhere [条件]` |
 
 ---
 
@@ -1019,8 +1192,77 @@ PlaceOnStage False True True True
 | `GiveLevel` / `GiveOpponentLevel` | 自己/对手等级区表侧卡 |
 | `GiveClimax` / `GiveOpponentClimax` | 自己/对手高潮区 |
 | `GiveAllYourCards` / `GiveAllOpponentsCards` | 自己/对手所有区域的卡 |
+| `LevelGiveAllYourCards` | 自己所有区域的卡（配合卡牌后的 `InLevel` 实现“经验：等级区有这张卡→给其他卡能力”） |
+| `MemoryGiveHand` / `MemoryGiveAllYourCards` 等 `Memory*` 系列 | 这张卡在回忆区时，作用于手牌/全部卡等指定区域 |
+| `AlarmGiveHand` / `AlarmGiveAllYourCards` 等 `Alarm*` 系列 | 这张卡在时钟顶时，作用于指定区域 |
 
 > 永续效果里的 `TargetLocation` 只用于计数；不能真正移动卡。`If` 会对每个受影响卡分别测试。
+>
+> 常见组合：`GainEffect { Cont: GiveSelf { ... } }` 给目标卡获得能力；`Cont: GiveAll { If Other && ... { GainEffect { Cont: GiveSelf { ... } } } }` 给其他卡能力；`Cont: GiveFacing` 在 `GainEffect` 内给目标卡的正对面角色减魂（如 `LoseSoul 3`）也可用。
+
+### 9.1 记忆（Memory）与经验（Experience）的正确写法
+
+**`InMemory` 不是永续作用域。** 它只是效果块后缀，表示上面的 `Auto:` / `Act:` 在回忆区时触发：
+
+```text
+Auto: StartMyEncoreStep
+{
+    If StageContains 1 NameEquals [某卡]
+    {
+        PayCost 1 Discard 1 Any
+        {
+            Burn 1
+        }
+    }
+}
+Quick
+InMemory
+Text MEMORY ...
+```
+
+**“回忆区有这张卡时，给其他卡能力/加成”用 `Cont: Memory`：**
+
+```text
+Cont: Memory
+{
+    If MyCard && NameEquals [目标卡名]
+    {
+        GainEffect
+        {
+            Cont: GiveSelf
+            {
+                If Compare MyLevel 3 OrMore
+                {
+                    GainSpecialEffect CannotBeChosen
+                }
+            }
+            Text ...
+        }
+    }
+}
+Text 【永】你的回忆区有这张卡，你所有的「[目标卡名]」获得以下能力。...
+```
+
+- `Memory` 作用域覆盖双方舞台所有角色；`MyCard` 过滤成“你的卡”，`NameEquals` 过滤具体卡名。
+- 若只想让**回忆区里的自身**获得能力，用 `Cont: GiveSelfInMemory` 或 `Cont: GiveSelfEverywhere`。
+- `InLocation Memory` / `LocationContains Memory 1 NameEquals ...` 只适合做“回忆区是否有某卡”的条件，不能替代 `Cont: Memory` 的赋予能力结构。
+
+**经验卡（“等级区有这张卡”）用 `Cont: LevelGiveAllYourCards` + 块后的 `InLevel`：**
+
+```text
+Cont: LevelGiveAllYourCards
+{
+    If LocationContainsOrLess Level 1 && NameEquals [本卡名]
+    {
+        IncreaseMaxHandSize 1
+    }
+}
+InLevel
+Text 【永】经验 等级区有这张卡，...手牌张数上限+1。
+```
+
+- 普通的“经验 N 以上”条件仍用 `Compare Experience N OrMore`（Experience = 等级区卡等级合计）。
+- 不要写 `Experience [卡名]` 作为条件；引擎没有这种条件名。
 
 ---
 
@@ -1054,7 +1296,7 @@ Define: MacroName(PARAM1,PARAM2)
 
 | 宏 | 用途 |
 |---|---|
-| `*500Assist` / `*1000Assist` / `*2000Assist` | 应援 +500/+1000/+2000 |
+| `*500Assist` / `*1000Assist` / `*1500Assist` / `*2000Assist` | 应援 +500/+1000/+1500/+2000 |
 | `*LevelAssist` | 应援 +500 × 前方角色等级 |
 | `*LevelAssistTrait(TRAITLIST)` | 应援 +500 × 等级，限指定特征 |
 | `*Level3Assist` | 等级 3 以上前方角色 +2000 |
@@ -1075,10 +1317,11 @@ Define: MacroName(PARAM1,PARAM2)
 | `*RunInFrontOfCharacter` | 对手攻击阶段开始时可移动到正对面有角色的空位 |
 | `*GainBounceWhenFrontalAttacked` | 被正面攻击时可以返回手牌 |
 | `*OptionalDraw` | 可以抽 1 |
-| `*OptionalHeal` | 可以把时钟顶 1 张送休息室 |
+| `*OptionalHeal` | 可复用的“可以回复”片段（无时机）：可以把自己时钟顶 1 张送休息室 |
 | `*OptionalBurn(AMOUNT)` | 可以给对手 AMOUNT 伤害 |
 | `*OptionalBlindStock` | 可以把卡组顶 1 张放入库存 |
-| `*Healer` | 登场时可以把时钟顶 1 张送休息室 |
+| `*Healer` | 完整的登场时回血能力：`Auto: OnPlay` + `If CardsInClock >= 1` + `Question_Obvious` + `Heal` |
+| `*OptionalHeal` | **不带时机**的可选回血片段（`Question_Obvious` + `Heal`），用于在别的效果块里插入“可以回复” |
 | `*StockHealer` | 登场时弃 1 手牌，把时钟顶 1 张放库存 |
 | `*Check4Add1(TRAITLIST)` | 看顶 4，选 1 张特征卡加入手牌，其余进休息室 |
 | `*Check4Add1Level1OrHigher` | 看顶 4，选 1 张等级 1 以上卡加入手牌 |
@@ -1087,18 +1330,43 @@ Define: MacroName(PARAM1,PARAM2)
 | `*Act1RestSelfSalvageBrainstorm(TRAITLIST)` | 起动集中：每张高潮从休息室回收 1 张特征卡 |
 | `*Act1RestSelfDrawBrainstorm5` | 起动集中：翻 5，每张高潮抽 1 |
 | `*DropSearch(TRAITLIST)` | 登场时支付 1 库存 + 弃 1，检索 1 张特征卡 |
-| `*BondDiscard(CARDNAME)` | 登场时弃 1，回收休息室指定卡名 |
+| `*BondDiscard(CARDNAME)` | 登场时弃 1，回收休息室指定卡名（`*Bond1`/`*BondClock` 为库存/时钟费用版本） |
 | `*MemoryBackup` | 助太刀使用后，战斗中的角色获得“战斗对手倒置时送对手回忆区” |
-| `*HandEncore` | 再演：弃 1 张角色卡 |
+| `*HandEncore` | 再演：弃 1 张角色卡；`*HandEncoreTrait(TRAITLIST)` 限制特征 |
 | `*ClockEncore` | 再演：卡组顶 1 张进时钟 |
 | `*GiveAllOpponentsEncore2` | 对手所有角色获得再演 2 |
 | `*PutCardFromWaitingRoomIntoStock(REQUIREMENT)` | 从休息室选 1 张满足条件的卡进库存 |
 | `*CannotBeReversedByCost0` | 不会被费用 0 的卡倒置 |
+| `*CannotSideAttack` | 不能侧面攻击 |
+| `*CharacterFacingThisCannotMove` | 正对面的角色不能移动 |
 | `*ClimaxExchange` | 登场时支付 1 + 弃 1 高潮，回收休息室 1 张高潮 |
 | `*ChooseCardsToPutIntoWaitingRoomReturnTheRestInAnyOrder(MIN,MAX)` | 选 MIN～MAX 张进休息室，其余按任意顺序放回卡组顶 |
 | `*OnAttackCheck2ChooseTrigger` | 攻击时看顶 2，选 1 张放回卡组顶，其余进休息室 |
 | `*OnPlayFlicker` | 登场时选对手 1 个角色，思出后再放回舞台 |
+| `*OnPlayReorderTop2` | 登场时看顶 2 并调整顺序 |
+| `*OnPlayTradeClimaxForCharacter(TRAITLIST)` | 登场时弃 1 高潮，回收休息室 1 张特征角色 |
 | `*OnAttackPay1ToDoubleTrigger` | 攻击时支付 1，本次攻击执行 2 次触发检查 |
+| `*Scry` | 看卡组顶 1 张，选择放回卡组顶或送休息室（无时机，常嵌在 `Auto:` 内） |
+| `*ScryToBottom` | 看卡组顶 1 张，选择放回卡组顶或放到卡组底 |
+| `*ScryOnPlay` / `*OnPlayScry` | 登场时 Scry（放回顶或送休息室） |
+| `*ScryToBottomOnPlay` / `*OnPlayScryToBottom` | 登场时 Scry（放回顶或放底） |
+| `*ContForEachOtherTrait(POWER,LIST_TRAIT)` | 永续：其他指定特征角色每有 1 个，自身 +POWER |
+| `*GlobalPower(POWER,TRAITLIST)` | 永续：其他己方指定特征角色 +POWER |
+| `*GainPowerForEachOther(POWER,TRAITLIST)` | 永续：其他指定特征角色每有 1 个，自身 +POWER |
+| `*OnPlayMill2GainPowerForEachCharacter(POWER,TRAITLIST)` | 登场时翻顶 2 送休息室，按其中特征角色数 ×POWER 加给自身 |
+| `*OnPlayMax4Memory` | 登场时若任一玩家回忆区 ≥5 张，选 4 张保留，其余送休息室 |
+| `*OnPlayGiveOtherPower(POWER,TRAITLIST)` / `*OnAttackGiveOtherPower(POWER,TRAITLIST)` | 登场/攻击时选 1 个其他指定特征角色 +POWER |
+| `*OnAttackGainPowerForEachOther(POWER,TRAITLIST)` | 攻击时按其他指定特征角色数 ×POWER 加给自身 |
+| `*CheckAndAdd(NUMBER)` | 看顶 NUMBER，选至多 1 张加入手牌，其余送休息室 |
+| `*CheckAndAddOne(NUMBER,REQUIREMENT)` | 看顶 NUMBER，选至多 1 张满足条件卡展示后加入手牌，其余送休息室 |
+| `*CheckAndAddAll(NUMBER,REQUIREMENT)` | 看顶 NUMBER，把全部满足条件的卡加入手牌，其余送休息室 |
+| `*Check4Add1Level1OrHigher` | 看顶 4，选 1 张等级 1 以上卡加入手牌 |
+| `*OptionalDrawDiscard` | 可以抽 1，若抽则弃 1 |
+| `*EarlyPlay2OrLessClimax` | 休息室高潮 ≤2 张时手牌等级 -1 |
+| `*EarlyPlay4OrMore(TRAITLIST)` | 特征角色 ≥4 个时手牌等级 -1 |
+| `*LevelAssist` / `*LevelAssistTrait(TRAITLIST)` / `*Level3Assist` | 应援：前方角色按等级/特征加力量 |
+| `*MoveOtherToBackstageOnReverse` | 战斗对手倒置时，选己方其他角色横置并移到后列空位 |
+| `*EncoreStepIfNoneRestedPayToRest` | 再演步骤开始时若前列无其他横置角色，支付 1 横置自身 |
 | `*2SoulClimax` | 高潮：全体角色魂 +2 |
 | `*ChoiceClimax` | 选择潮：触发时从休息室选 1 张有魂触发的角色加入手牌或库存 |
 | `*DoorClimax` | 门潮：触发时回收休息室 1 张角色；永续 +1000/+1 |
@@ -1112,13 +1380,41 @@ Define: MacroName(PARAM1,PARAM2)
 | `*1K1Climax` | 双魂潮：永续全体 +1000/+1 |
 | `*DrawClimax` | 双魂潮：登场抽 1，选 1 个角色 +2000/+1 |
 | `*RedLevel0Bomb` / `*RedLevel2Bomb` | 倒置时，战斗对手等级 0/2 以下则可倒置它 |
-| `*YellowLevel0Bomb` | 倒置时，战斗对手等级 0 以下则放到对手库存顶，然后把对手库存底 1 张送休息室 |
+| `*YellowLevel0Bomb` / `*YellowCost0Bomb` | 倒置时，战斗对手等级 0 / 费用 0 以下则放到对手库存顶，然后把对手库存底 1 张送休息室 |
 | `*GreenLevel0Bomb` | 倒置时，战斗对手等级 0 以下则把对手时钟顶 1 张送休息室，然后把战斗对手放到对手时钟顶 |
 | `*GreenCost0Bomb` | 倒置时，战斗对手费用 0 以下则把对手时钟顶 1 张送休息室，然后把战斗对手放到对手时钟顶 |
 | `*GreenEarlyPlayBomb` | 倒置时，战斗对手等级高于对手等级则把对手时钟顶 1 张送休息室，然后把战斗对手放到对手时钟顶 |
 | `*BlueCost0Bomb` | 倒置时，战斗对手费用 0 以下则送卡组底 |
+| `*RedCost0Bomb` / `*BlueLevel0Bomb` / `*YellowEarlyPlayBomb` 等 | 按 CommonEffects 中的颜色×条件炸弹宏命名使用（`*<Color><Level0/Level2/Cost0/EarlyPlay>Bomb`）；不确定先查宏定义 |
+| `*OnOtherAttackedSacrificeToGivePower(POWER,TRAITLIST)` | 其他己方指定特征角色被攻击时，把此卡送休息室使战斗中角色 +POWER（与 `*WhenOtherAttackedSacrificeToGivePower` 同族） |
+| `*PlayCharacterFromHand(REQUIREMENT)` | 从手牌选择满足条件的 1 个角色放置到舞台任意位置（可用于“从手牌放置到舞台”效果） |
+| `*GiveNamePower(POWER,NAME)` | 永续：其他/己方指定卡名角色 +POWER（按宏定义；若卡文限定其他/特征，优先用显式 `Cont:`） |
+| `*MoveOtherWithTraitToBackstageOnReverse(TRAITLIST)` | 战斗对手倒置时，把其他指定特征角色横置移到后列空位 |
+| `*GreatPerformance` | 给予“大活躍”能力的占位宏（真实效果由引擎特殊处理；常配合 `GainEffect`） |
+| `*GainPowerWhenAttackingLevel2/3(POWER)` | 攻击时，若正面角色等级 2/3 以上则自身 +POWER |
+| `*ExchangeCardInLevelWithWaitingRoom(LEVELREQ,WRREQ)` | 等级区满足条件 1 的卡与休息室满足条件 2 的卡互换（如 `(Any,Any)`） |
+| `*GainPowerOnPlay(POWER)` / `*OnPlayGainPower(POWER)` / `*OnPlayGainPowerForEach(POWER,TRAITLIST)` | 登场时自身 +POWER（`*OnPlayGainPower` 宏体省略 TargetSelf，官方宏可用；按宏调用即可） |
+| `*GivePowerOnPlay(POWER,TRAITLIST)` | 登场时选择 1 个指定特征己方角色 +POWER |
+| `*OnAttackMill1PutLevel0OnField` / `*OnAttackMill1PutLevel0OnStage` | 攻击时若其他角色 ≤1，翻顶 1 送休息室；若是等级 0 角色则放到后列任意空位 |
+| `*RedLevel1Bomb` | 红潮 1 级炸弹：倒置时战斗对手等级 1 以下则倒置它 |
 
-> 完整宏列表见 `CommonEffects(汉化).txt` 的 `Define:` 行；这里只列两份卡表用到的。
+> 完整宏列表见 `CommonEffects(汉化).txt` 的 `Define:` 行（当前版本 236 个）；这里列出两份卡表与 Overlord/Persona 等参考卡表常用/易错的宏。遇到不确定的宏名，先在 `CommonEffects(汉化).txt` 里 `grep -n "^Define: 宏名"` 查定义，不要臆造。
+
+查询本地宏定义的示例：
+
+```bash
+grep -n "^Define:" "/path/to/Weiss Schwarz_Data/StreamingAssets/CommonEffects(汉化).txt" | head -50
+grep -n -A 15 "^Define: Scry" "/path/to/Weiss Schwarz_Data/StreamingAssets/CommonEffects(汉化).txt"
+```
+
+常见误用：
+- `*CheckAndAdd(NUMBER)` 等旧宏内部可能仍调用已弃用命令（如 `ChooseCard`）；官方卡表仍在使用这些宏。validator 只检查宏存在/参数个数，不展开宏体；若手写展开版，用新命令 `ChooseCardsFromTargets`，若用官方宏则保留宏调用并记录。
+- `*Act1RestSelfSalvageBrainstorm(Any)` 等带 `TRAITLIST` 宏在无特征要求时传 `Any`；宏体会生成 `HasTrait Any`（引擎按无特征限制处理），按宏签名写即可，不要自己改写成奇怪的 `IsCharacter && HasTrait Any` 以外的形式。
+- `*DropSearch(TRAITLIST)` 宏体是 `SearchDeck HasTrait TRAITLIST`（未显式写 `IsCharacter`）；卡文要求角色时仍按官方宏使用，并在报告里说明。
+- `*Healer` 自带 `Auto: OnPlay`；如果效果原文是“登场时，你可以回复”，写在卡里的 `Auto: OnPlay` 下方会重复嵌套，应视结构直接用 `*Healer` 或仅用 `*OptionalHeal`。
+- `*OptionalHeal` / `*OptionalDraw` / `*OptionalDrawDiscard` 只是可复用的代码片段，**不带时机**，必须放在 `Auto:` / `Act:` / 其他块内部。
+- `*Scry` 不带时机，放在 `Auto:` 块内；`*ScryOnPlay` / `*OnPlayScry` 才自带 `Auto: OnPlay`。
+- `*OnAttackCheck2ChooseTrigger` 是“攻击时看顶 2，选 1 放回卡组顶，其余进休息室”，不是“触发两次”；双触发见 `*OnAttackPay1ToDoubleTrigger` 或 `GainSpecialEffect DoubleTrigger`。
 
 ### 10.3 高潮宏对照
 
@@ -1138,6 +1434,12 @@ Define: MacroName(PARAM1,PARAM2)
 | `*BookClimax` | `Book` | B | 全体 +1000/+1 | 抽 1 |
 | `*BagClimax` | `Bag` | G | 全体 +1000/+1 | 卡组顶 1 张进库存 |
 | `*ShotClimax` | `Shot` | Y | 全体 +1000/+1 | 本次伤害被取消时给对手 1 伤害 |
+
+> 自定义图标（`Recovery`、`Focus`）没有现成高潮宏：必须在文件顶部写 `CustomTriggerIcon` + `CustomTriggerEffect`，卡头写 `Trigger Recovery` / `Trigger Focus`，再自己写永续与触发效果。**`recovery` 不是 `*DoorClimax`。**
+>
+> TCGToolWS 图标名到 CyberWS 的完整对应（`draw`→Book、`treasure`→Bar、`stock`→Bag、`bounce`→Wind、`recovery`→Custom Recovery、`focus`→Custom Focus）见 19.3 节。
+>
+> 高潮宏自带 `Color` 时，官方卡表通常**不写 `Color` 行**：`*ChoiceClimax`(Y)、`*DoorClimax`(R)、`*StandbyClimax`(R)、`*GateClimax`(B)、`*BookClimax`(B)、`*BarClimax`(G)、`*BagClimax`(G)、`*WindClimax`(Y)、`*ShotClimax`(Y)。`*2SoulClimax`、`*1K1Climax`、`*DrawClimax` 及自定义触发高潮需要显式写 `Color`。
 
 ### 10.4 两份卡表的风格差异
 
@@ -1335,7 +1637,19 @@ Auto: OnAttack
 Combo いけないボーダーライン
 ```
 
-效果：
+推荐写法（官方参考卡表常用，精确监听指定高潮）：
+
+```text
+Auto: OnSpecificClimaxPlay いけないボーダーライン
+{
+    If StageContains 2 Other && HasTrait ...
+    {
+        ...
+    }
+}
+```
+
+等价写法（在攻击等其他时机里检查高潮区）：
 
 ```text
 Auto: OnAttack
@@ -1346,6 +1660,8 @@ Auto: OnAttack
     }
 }
 ```
+
+> 条件里出现“高潮区有「X」”且前置文本是【CX联动】时，优先 `Combo X` + `Auto: OnSpecificClimaxPlay X`；如果同一能力还依赖“攻击时”等另一时机，则用对应时机 + `If Climax X`。
 
 Link 潮的复杂判断（Macross 样本）：
 
@@ -1441,7 +1757,9 @@ MoveCard Hand
 
 或 `SearchWaitingRoom ...`。
 
-### 12.17 替换（Change）
+### 12.17 替换（Change / PlaceOnRememberedSlot）
+
+默认“此卡变成/换成另一张卡”用 `Change`（放在此卡刚离开的位置并触发 OnChange）：
 
 ```text
 Act: SendSelf WaitingRoom
@@ -1451,7 +1769,29 @@ Act: SendSelf WaitingRoom
 }
 ```
 
+若卡文是“将此卡放置到休息室，从手牌/休息室选择 1 张卡**放置到此卡原来的位置**”，且不希望触发 Change 语义，可用 `RememberSlot` + `PlaceOnRememberedSlot`（官方参考卡表在 `PayCost ... SendSelf WaitingRoom` 里用）：
+
+```text
+Auto: OnSpecificClimaxPlay <高潮名>
+{
+    If Compare MyLevel 2 OrMore
+    {
+        RememberSlot
+        PayCost 1 Discard 1 Any SendSelf WaitingRoom
+        {
+            SearchLocationForTargets WaitingRoom 0 1 NameEquals <目标卡名>
+            PlaceOnRememberedSlot
+            SearchWaitingRoom NameEquals <另一卡名>
+        }
+    }
+}
+```
+
+> `RememberSlot` 只记住当前效果内的舞台位置；`RememberTargets` 才是跨效果记住卡。
+
 ### 12.18 绊 / 共鸣
+
+绊（BOND）是关键词/标记，**不是特征**；卡文含「绊」时不要写 `HasTrait 絆`。
 
 ```text
 Auto: OnPlayedNormally
@@ -1463,6 +1803,24 @@ Auto: OnPlayedNormally
 }
 ```
 
+也可以显式写（官方参考卡表也常见）：
+
+```text
+Auto: OnPlay
+{
+    PayCost Clock RestSelf
+    {
+        SearchWaitingRoom NameEquals <卡名>
+    }
+}
+```
+
+- 检查“持有绊”的卡：`NarrowTargets With BOND` 或 `TargetLocation ...; NarrowTargets With BOND`。
+- 检查“是这张卡记住的绊对象”等：`RememberedByThisCard` / `BondTargetOfSavedTarget`。
+- 官方宏：`*Bond1(CARDNAME)`、`*BondClock(CARDNAME)`、`*BondDiscard(CARDNAME)`。
+
+共鸣（Resonate）是租借/公开手牌同名卡的费用，与绊不同：
+
 ```text
 Auto: StartOpponentAttackPhase
 {
@@ -1473,13 +1831,35 @@ Auto: StartOpponentAttackPhase
 }
 ```
 
-### 12.19 标记
+### 12.19 标记（Marker）
+
+标准写法（源卡从休息室选卡放到自身下方）：
 
 ```text
 Auto: OnPlay
 {
+    TargetSelf
+    SaveTargets
     SearchLocationForTargets WaitingRoom 0 1 NameEquals <卡名>
-    Marker_FaceUp
+    If HasTarget
+    {
+        Reveal
+        MarkerTargetsUnderSavedTarget_FaceUp
+    }
+}
+```
+
+若效果是“公开卡组顶，若满足条件则放到自身下方”，官方也常用：
+
+```text
+Auto: OnPlay
+{
+    TargetTop Deck 1
+    Reveal
+    IfTarget HasTrait <特征>
+    {
+        Marker_FaceUp
+    }
 }
 ```
 
@@ -1492,17 +1872,169 @@ NarrowTargets NameEquals <卡名>
 PlaceOnStage False True True False
 ```
 
-### 12.20 记忆
+或 `TargetLocation Marker; FirstTarget; MoveCard Stock` / `MoveCard WaitingRoom`。
+
+### 12.20 记忆（Memory）
+
+**只在回忆区触发 Auto/Act：** 效果块后加 `InMemory`（如 `Auto: StartMyEncoreStep { ... } Quick InMemory`）。
+
+**回忆区有此卡 → 给其他卡能力：** 用 `Cont: Memory` 作用域 + `MyCard` 过滤（不要用 `InMemory` + `Cont: GiveSelf`）：
 
 ```text
-Auto: StartClimaxPhase
+Cont: Memory
+{
+    If MyCard && NameEquals <目标卡名>
+    {
+        GainEffect
+        {
+            Cont: GiveSelf
+            {
+                ...
+            }
+            Text ...
+        }
+    }
+}
+Text 【永】MEMORY 你的回忆区有这张卡，你所有的「<目标卡名>」获得以下能力。...
+```
+
+**回忆区有此卡 → 自身效果：** 用 `Cont: GiveSelfInMemory` 或 `Cont: GiveSelfEverywhere`。
+
+**“回忆区有此卡”作为条件：** `LocationContains Memory 1 NameEquals <本卡名>` 或 `InLocation Memory`（仅用于条件判断，不用于赋予能力）。
+
+### 12.21 经验卡（InLevel）与普通 Experience 条件
+
+**“等级区有这张卡时给其他卡能力”**：
+
+```text
+Cont: LevelGiveAllYourCards
+{
+    If LocationContainsOrLess Level 1 && NameEquals <本卡名>
+    {
+        ...
+    }
+}
+InLevel
+Text 【永】经验 ...
+```
+
+**“经验 N 以上”**（等级区卡的等级合计）：
+
+```text
+If Compare Experience 3 OrMore
 {
     ...
 }
-InMemory
 ```
 
-### 12.21 延迟效果
+### 12.22 0 费使用（HandAction）
+
+```text
+HandAction Send 1 WaitingRoom NameEquals <卡名>
+{
+    TargetSelf
+    PlaceOnStage False True True False
+}
+ActivationRequirement Compare MyLevel 3 OrMore
+Text 【永】你从手牌中使用这张卡时，可以选择自己1个「<卡名>」放置到休息室。这样做的话，这张卡0费使用。
+```
+
+- `ActivationRequirement` 写在 `HandAction` 块之后，用于等级/颜色条件。
+- 不能写成 `Cont: InHand { ... GainEffect ... }`；`Cont: InHand + GainSpecialEffect IgnoreColorRequirement` 只用于“无视颜色要求”，不是替代打出流程。
+- 手牌费用里若写弃牌，注意不能弃掉自身（通常指定其他卡名或 `WaitingRoom` 的指定卡）。
+
+### 12.23 双触发与“执行 2 次触发检查后”的效果
+
+```text
+Auto: OnAttack
+{
+    GainSpecialEffect DoubleTrigger
+    GainEffect
+    {
+        Auto: OnThisTriggerCheck
+        {
+            TargetTop Stock 1
+            MoveCard WaitingRoom
+        }
+        TimesPerTurn 1
+        Quick
+    }
+}
+Quick
+Text 【自】这张卡攻击时，那次攻击中你在触发步骤执行2次触发判定。执行2次的话，你将库存顶1张卡放置到休息室。
+```
+
+- `*OnAttackPay1ToDoubleTrigger` 是“支付 1 库存执行 2 次触发检查”，与“触发检查后弃库存”不同。
+- 若只是获得双触发而无后续效果：`GainSpecialEffect DoubleTrigger`。
+- `Auto: OnThisTriggerCheck` 表示“这张卡的触发检查时”。
+
+### 12.24 跨效果记住选择（RememberTargets）
+
+```text
+Auto: OnPlay
+{
+    TargetLocation Stage
+    NarrowTargets Other
+    ChooseCharacterFromTargets Choose a character.
+    RememberTargets
+}
+Text ...
+Auto: OnSentFromStageToWaitingRoom
+{
+    TargetRemembered
+    NarrowTargets OnStage
+    MoveCard WaitingRoom
+}
+Text ...
+```
+
+- 条件检查：`If StageContains 1 RememberedByThisCard`。
+- 不要用 `SaveTargets` / `LoadTargets`，它们不跨效果持久。
+
+### 12.25 自定义事件（OnCustomEvent / TriggerCustomEvent）与 EffectText
+
+部分“联动/追击”效果（如 Overlord 079 的 Evileye 联动）用自定义事件：
+
+```text
+GainEffect
+{
+    Auto: OnCustomEvent EvileyeA
+    {
+        If Not StageContains 1 Other && NameEquals <本卡名>
+        {
+            Question_Obvious 是否追击?
+            If Yes
+            {
+                TriggerCustomEvent RennerA
+            }
+        }
+    }
+    Quick
+    EffectText Following up on Evileye
+}
+```
+
+- `EffectText` 像 `Text`，但不显示在卡牌预览。
+- 自定义事件名（如 `EvileyeA`、`RennerA`）是人为约定的标识符，需与另一张卡的 `TriggerCustomEvent` 对应；不会出现在 JSON 文本里，参考卡表已给出固定命名时照抄并确认两端一致，不确定时在报告里标出。
+- 复杂联动（如“你在自己的某卡 CX联动选择效果执行后，可以再执行未选择的效果”）可能表现为给自身 `GainEffect` 添加 `OnCustomEvent` 监听 + 对应卡 `TriggerCustomEvent`；若参考卡表存在，按参考卡表的结构实现，不要只写文字说明。
+
+### 12.26 阶段/位置条件
+
+- 位置：`InLocation LeftCenterStage` / `MiddleCenterStage` / `RightCenterStage` / `LeftBackStage` / `RightBackStage` / `CenterStage` / `Backstage`。
+- 对手版本在 `TargetLocation` / `LocationContains` / `InLocation` 里加 `Opponent` 前缀：`OpponentCenterStage`、`OpponentBackstage`、`OpponentStage`。
+- “前列没有其他角色”：`LocationContainsOrLess CenterStage 0 Other`。
+- “正面无角色或倒置”：`FacingIsEmptyOrReversed`。
+- “战斗中且不在再演步骤”：`InBattle && Not Phase Encore`。
+
+### 12.27 记忆/等级区/区域展示补充
+
+- 展示牌组顶 N 张并选择：`RevealUpTo Deck N` → `If HasTarget { ChooseCardsFromTargets 0 1 <条件> ... }`；`RevealUpTo` 已公开牌，之后不需要额外 `RevealTargets`（`Peek` 才需要 `RevealTargets` 在加入手牌前展示）。
+- AI 辅助选卡提示：`AIChoice AddToHand` 写在 `ChooseCardsFromTargets` 前。
+- 选择目标不强制时：`ChooseCharacterFromTargets_Optional`。
+- 只取第一个目标：`FirstTarget`；反转某区域目标：`ReverseTargets <区域>`。
+- 移动卡到对手区域：`MoveCard OpponentWaitingRoom` / `MoveCard OpponentDeck` / `MoveCard OpponentMemory`。
+
+### 12.28 延迟效果
 
 ```text
 ScheduleEffect StartDrawPhase
@@ -1514,7 +2046,7 @@ ScheduleEffect StartDrawPhase
 }
 ```
 
-### 12.22 多选一
+### 12.29 多选一
 
 ```text
 MultipleChoiceQuestion 选择效果。\n1. ...\n2. ...|效果1|效果2
@@ -1528,7 +2060,7 @@ If Answer 1
 }
 ```
 
-### 12.23 可选抽 / 回血 / 伤害
+### 12.30 可选抽 / 回血 / 伤害
 
 ```text
 *OptionalDraw
@@ -1536,7 +2068,7 @@ If Answer 1
 *OptionalBurn(3)
 ```
 
-### 12.24 随机弃对手手牌
+### 12.31 随机弃对手手牌
 
 ```text
 TargetLocation OpponentHand
@@ -1544,7 +2076,7 @@ ChooseRandomTarget
 MoveCard OpponentMemory
 ```
 
-### 12.25 持续到对手回合结束
+### 12.32 持续到对手回合结束
 
 ```text
 UntilEndOfOpponentsTurn
@@ -1560,6 +2092,421 @@ GainEffect
     ...
 }
 ```
+
+### 12.33 等级 N 以上获得能力（Cont + GainEffect，而不是 ActivationRequirement）
+
+```text
+Cont: GiveSelf
+{
+    If Compare MyLevel 2 OrMore
+    {
+        GainEffect
+        {
+            Act: 1 SendSelf WaitingRoom Discard 1 Any
+            {
+                SearchLocationForTargets Hand 0 1 NameEquals <卡名>
+                Change
+            }
+            Text ...
+        }
+    }
+}
+Text 【永】你的等级在2级以上的话，此卡获得以下能力。...
+```
+
+> 若能力本身是原卡已有的 Act，仅限制在等级 N 以上才能发动，用 `ActivationRequirement Compare MyLevel N OrMore`；若卡文是“等级 N 以上时获得以下能力”，用上面的 `Cont + GainEffect`。
+
+### 12.34 本回合不能进行第 4 次以上攻击
+
+```text
+SearchLocationForTargets WaitingRoom 0 1 IsCharacter && Compare ThatCardsLevel 0 OrLess && HasTrait <特征>
+PlaceOnStage True True True False
+TargetLocation Stage
+GainEffect
+{
+    Cont: GiveAll
+    {
+        If Compare AttacksThisTurn 3 OrMore
+        {
+            GainSpecialEffect CannotAttack
+        }
+    }
+    Text 【永】你不能进行第4次以上的攻击
+}
+```
+
+### 12.35 指定触发图标的触发检查（不是任意高潮）
+
+```text
+Auto: OnTriggerCheck
+{
+    IfOther IsClimax && HasTrigger Gate
+    {
+        PayCost Discard 1 Any
+        {
+            SearchWaitingRoom IsCharacter
+        }
+    }
+}
+```
+
+也可写成：
+
+```text
+Auto: OnTriggerCheckClimax
+{
+    IfOther HasTrigger Standby
+    {
+        Question Draw a card?
+        If Yes
+        {
+            DrawCard
+            Discard 1 Any
+        }
+    }
+}
+```
+
+- `OnTriggerCheck`：任意己方角色触发检查时；`IfOther` 此时指触发检查的卡。
+- `OnTriggerCheckClimax`：翻到**任意**高潮时；配合 `IfOther HasTrigger <图标>` 指定图标；卡文明确说“翻到高潮卡时”优先用这个。
+- `OnThisTriggerCheck`：这张卡自己的触发检查时。
+
+### 12.36 仅在本回合登场期间有效的触发能力
+
+```text
+Auto: OnPlay
+{
+    GainEffect
+    {
+        Auto: OnAttack
+        {
+            PayCost 1 Discard 2 Any
+            {
+                SearchLocationForTargets Deck 0 2 IsCharacter && HasTrait <特征>
+                RevealTargets
+                MoveCards Hand
+                ShuffleLocation Deck
+            }
+        }
+    }
+}
+Quick
+Text 【自】[(1) 2张手牌放置到休息室] 此卡从手牌放置到舞台的回合中，此卡攻击时，你可以支付费用。...
+```
+
+或者简单的当前回合判定：
+
+```text
+Auto: OnAttack
+{
+    If PlayedThisTurn
+    {
+        ...
+    }
+}
+```
+
+### 12.37 高潮阶段/战斗中不受对手自动效果伤害（完整形式）
+
+```text
+Auto: OnAttack
+{
+    If Climax <高潮名> && StageContains 2 Other && HasTrait <特征>
+    {
+        Burn 1
+        ApplyEffectToPlayerUntil ReceiveNoDamageFromAutoEffects EndOfOpponentsTurn Phase Climax && Not MyTurn
+        UntilEndOfOpponentsTurn
+        GainEffect
+        {
+            Cont: GiveSelf
+            {
+                If InBattle && Not Phase Encore
+                {
+                    GainSpecialEffect ReceiveNoDamageFromAutoEffects
+                }
+            }
+        }
+    }
+}
+```
+
+### 12.38 精确张数条件（不是“以上/以下”）
+
+```text
+TargetLocation Memory
+NarrowTargets NameEquals <卡名>
+If Compare TargetCount 1 Exactly
+{
+    ...
+}
+```
+
+`TargetCount` 是经过 `TargetLocation` / `NarrowTargets` 过滤后的数量；`Compare MyLevel N Exactly` 表示“正好等级 N”。
+
+### 12.39 多张检索与多位置放置
+
+```text
+SearchLocationForTargets WaitingRoom 0 3 NameEquals <卡名A>|<卡名B>
+PlaceOnStage False True True False
+```
+
+- `SearchLocationForTargets [区域] [Min] [Max] [条件]` 的 Max 可大于 1；`PlaceOnStage` 可对选出的多张目标逐一放置到不同位置。
+- 若卡文是“从手牌选择至多 1 张放到舞台任意位置”：`SearchLocationForTargets Hand 0 1 NameEquals <卡名>` + `PlaceOnStage False True True False`。
+- “翻出的那些卡**全部**满足条件”：`Mill 2` 后 `NarrowTargets <条件>` + `If Compare TargetCount 2 OrMore`（或 `RevealUpTo Deck N` + `If HasTarget` + `NarrowTargets ...`）。
+- “从牌组顶公开至多 N 张，从其中选 1 张加入手牌，其余进休息室”：
+
+```text
+RevealUpTo Deck 3
+If HasTarget
+{
+    AIChoice AddToHand
+    ChooseCardsFromTargets 0 1 <条件>
+    RevealTargets
+    MoveCard Hand
+    PutTheRestIntoTheWaitingRoom
+}
+```
+
+### 12.40 手牌减费/手牌赋予（Cont: GiveHand + IfOwner）
+
+```text
+Cont: GiveHand
+{
+    IfOwner InLocation Backstage
+    {
+        If NameEquals <手牌目标卡名> &&& LocationContains Backstage 1 NameEquals <另一卡名>
+        {
+            ChangeCost -1
+        }
+    }
+}
+Text 【永】后列有此卡且...的话，你手牌的「<手牌目标卡名>」费用-1。
+```
+
+### 12.41 角色助太刀头字段
+
+```text
+Character: ...
+Level 2
+Cost 1
+Trigger Soul
+...
+Backup 3000
+Auto: OnUseThisCardsBackup
+{
+    ...
+}
+Text ...
+```
+
+- 角色卡的 `Backup N` 自动生成“助太刀 N”的助太刀效果（费用/等级按卡头与卡文；需要额外效果用 `Auto: OnUseThisCardsBackup`）。
+- 角色卡**不需要** `Counter`；`Counter` 只用于事件卡头。
+- 若卡文写明“助太刀N 等级M”且带额外限制/费用，仍可用 `Backup N` + `ActivationRequirement` 或完整 `Act_Backup`。
+
+### 12.42 从手牌/牌组以外放置到舞台的时机
+
+```text
+Auto: OnPlay|PlacedBy <卡名或效果文本>
+{
+    ...
+}
+```
+
+- `OnPlay` = 从手牌正常放置到舞台；`PlacedBy <卡名>` = 被指定卡效果放置到舞台；竖线合并表示二者任一。
+- 若卡文是“通过「X」放置到舞台时，你可以回复”：用 `Auto: OnPlay|PlacedBy X { *OptionalHeal }`。
+- `PlacedBy [全部大写效果文本]` 也支持效果文本匹配；不确定时用卡名形式。
+
+### 12.43 与目标共享特征（SameTraitAsSavedTarget）
+
+```text
+TargetLocation Stage
+ChooseCharacterFromTargets 选择自己的1个角色
+SaveTargets
+MoveCard Stock
+If HasTarget
+{
+    TargetTop Deck 1
+    Reveal
+    IfTarget SameTraitAsSavedTarget
+    {
+        PlaceOnStage False True True False
+    }
+}
+```
+
+- `IfTarget SameTraitAsSavedTarget` 检查当前目标（公开的牌）与保存目标（被移动角色）是否共享至少 1 个特征；官方参考也可能把 `SaveTargets` 放在 `MoveCard` 之后。
+
+### 12.44 卡组内同名张数/必须拥有某卡才能使用
+
+- 卡文“此卡和与此卡同名的卡在卡组中至多可以投入 N 张”：卡头写 `DeckLimit N`。
+- 卡文“同名的卡可以投入任意张数”：卡头写 `Army`。
+- 卡文“你没有「X」的话，此卡不能从手牌中使用”：卡头写 `Requirement StageContains 1 NameContains X`（或 `NameEquals X`）；`NameContains` 支持 `A|B` 多语言卡名。
+- 卡文“你不能从手牌中使用事件卡或助太刀”：`Cont: GiveSelf { GainSpecialEffect CannotUseEvents; GainSpecialEffect CannotUseBackup }`（作用在自身/所有者限制上，参考卡表按此写法）。
+- “费用 0 以下”炸弹宏用 `*<Color>Cost0Bomb`（如 `*GreenCost0Bomb`、`*YellowCost0Bomb`），不是 `Level0Bomb`。
+
+### 12.45 条件触发图标（ConditionalTrigger）
+
+卡文“你的高潮区有 [icon:choice] 的高潮卡的话，所有区域的此卡获得 [icon:choice] 触发标记”：
+
+```text
+ConditionalTrigger Choice LocationContains Climax 1 HasTrigger Choice
+Text 【永】...
+```
+
+- 字段放在卡头区域（`Trait` 等之后、效果块之前），后一行可跟 `Text` 说明。
+- 图标若通常附带魂触发（如待机/门），用 `LoneStandby` / `LoneGate` 避免额外魂。
+- 条件满足时这张卡在所有区域获得该触发图标；可用反例参考：`ConditionalTrigger LoneGate LocationContains Climax 1 HasTrigger Gate`。
+
+### 12.46 警铃（Alarm）
+
+`Alarm` 是效果块**后缀**，表示该 `Auto:` 只在“这张卡位于己方时计区最上方”时触发：
+
+```text
+Auto: StartMainPhase
+{
+    *OptionalDrawDiscard
+}
+Alarm
+Text 【自】【时计区】警铃 ...
+```
+
+- 永续警铃用 `Cont: Alarm`（见第 9 节）；自动/起动警铃在块后写 `Alarm`。
+- `Alarm` 与 `InMemory` / `InLevel` / `InWaitingRoom` 一样都是后缀，不是前缀。
+
+### 12.47 单卡不能再演（CannotEncoreThis）
+
+卡文“此卡或此卡的战斗对手倒置时，那个回合中，那个角色不能使用再演”：
+
+```text
+Auto: OnOpponentReverse|OnReversed
+{
+    TargetBattleOpponent
+    IfTarget CardPosition Reverse
+    {
+        TargetBattleOpponent
+        GainSpecialEffect CannotEncoreThis
+    }
+    TargetSelf
+    IfTarget CardPosition Reverse
+    {
+        TargetSelf
+        GainSpecialEffect CannotEncoreThis
+    }
+}
+```
+
+- 官方旧代码可能用 `IfThatCard`（已弃用）；新写可用 `IfTarget`（基于当前目标第一张）。
+- `CannotEncoreThis` 是**单卡**不能再演；`BlockEncore` / `BlockOpponentEncore` 是整回合玩家级封锁，二者不要混用。
+
+### 12.48 伤害被取消时造成相同伤害
+
+```text
+Auto: OnDamageCancel
+{
+    *OptionalBurn(LastDamageGiven)
+}
+TimesPerTurn 1
+Text 【自】这个能力1回合至多发动1次。此卡造成的伤害被取消时，你可以给对手造成相同伤害。
+```
+
+等价手写：`SetXValue LastDamageGiven` + `Burn X`；`LastDamageGiven` 是触发本次能力的伤害量比较值。
+
+### 12.49 两区域卡互换（手牌↔休息室 / 等级↔休息室）
+
+**手牌高潮与休息室高潮互换（官方写法）：**
+
+```text
+SearchLocationForTargets Hand 0 1 IsClimax && HasTrigger Bar
+If HasTarget
+{
+    Reveal
+    SaveTargets
+    SearchLocationForTargets WaitingRoom 1 1 IsClimax && HasTrigger Bar
+    AddCurrentToSavedTargets
+    Reveal
+    LoadTargets
+    Exchange
+}
+```
+
+**等级区与休息室各选 1 张互换：** 直接用宏 `*ExchangeCardInLevelWithWaitingRoom(Any,Any)`（前参为等级区条件，后参为休息室条件）。
+
+- `Exchange` 需要当前目标正好 2 张；不要忘记在 `Exchange` 前把两边目标合并（`SaveTargets` / `AddCurrentToSavedTargets` / `LoadTargets`）。
+
+### 12.50 区域内“所有卡都满足条件”
+
+卡文“你的回忆区有 2 张以上，且回忆区全部是满足 X 的卡”：
+
+```text
+If Compare CardsInMemory 2 OrMore
+{
+    TargetLocation Memory
+    NarrowTargets Not <不满足条件1> && Not <不满足条件2>
+    If Compare TargetCount 0 Exactly
+    {
+        LoseLevel 1
+    }
+}
+```
+
+- 思路：找“不满足条件的卡”，数量为 0 即全部满足。
+- 官方参考也可能写成 `Not LocationContains Memory 1 Not <条件>`；注意 `||` 优先级较低，复杂 OR 条件优先拆成嵌套 `If` 或用上面的 TargetCount 写法验证语义。
+
+### 12.51 多高潮名 CX 联动 / 非高潮区条件型 CX 联动
+
+- 卡头 `Combo` 支持用 `|` 写多个高潮名：`Combo Not Holding Back|Dream to Achieve`。
+- 若【CX联动】文本**不是**“高潮区有 X”或“X 放置到高潮区时”，而是“支付把手牌中指定高潮卡放置到休息室的费用”：
+
+```text
+Combo Not Holding Back|Dream to Achieve
+Auto: OnPlay
+{
+    PayCost Discard 1 NameEquals Not Holding Back|Dream to Achieve
+    {
+        SearchWaitingRoom NameEquals Not Holding Back|Dream to Achieve
+    }
+}
+Text 【自】【CX联动】[手牌的「...」或「...」1张放置到休息室] 此卡从手牌放置到舞台时，...
+```
+
+- 不要机械套用 `Auto: OnSpecificClimaxPlay` / `If Climax`；先看【CX联动】后面的文本到底是“高潮区有/高潮放置到高潮区”还是“把手牌高潮作为费用”。
+
+### 12.52 `PlaceOnStage` 任意位置 vs 空位
+
+- “放到舞台任意位置”：`SearchLocationForTargets ...` → `PlaceOnStage False True True False`。
+- “放到没有角色的位置（空位）”：`PlaceOnStage True True True False`（或 `True True False False` 限前列）。
+- “放到后列空位”：`PlaceOnStage False False True False`。
+- 官方宏 `SearchDeckToPlaceOnStage(REQUIREMENT, RESTED)` 可封装检索并放置到舞台。
+
+### 12.53 特殊费用的触发性助太刀
+
+```text
+Auto: OnUseThisCardsBackup
+{
+    ...
+}
+Quick
+ActivationRequirement Compare MyLevel 1 OrHigher
+Text ...
+Backup 3000
+```
+
+- `Backup N` 自动生成标准助太刀基础；额外效果用 `Auto: OnUseThisCardsBackup`，额外等级/时机限制用 `ActivationRequirement` / `Quick`。
+- 若卡文的自费与标准助太刀不同（例如 `手牌中此卡公开放置到卡组底`），官方参考卡表仍可能保留 `Backup N` 并用 `OnUseThisCardsBackup` 补足；无法完整表达时保留参考写法并在报告中标注。
+- 需要完全自定义费用/效果时改用 `Act_Backup: [费用] { ... }` + `ActivationRequirement`。
+
+### 12.54 从手牌选择 1 张放到舞台
+
+```text
+SearchLocationForTargets Hand 0 1 NameEquals <卡名>
+If HasTarget
+{
+    PlaceOnStage False True True False
+}
+```
+
+- 从手牌选择角色放置到任意位置时，不需要先 `Reveal`/`RevealTargets`；`SearchLocationForTargets Hand ...` 已经是选择窗口。
+- 可在此后接 `GainSoul 1` 等（此时当前目标仍是刚放下的卡）或 `TargetSelf` 重新指向源卡。
 
 ---
 
@@ -1825,6 +2772,16 @@ Auto: OnAttack
 - [ ] 宏参数数量正确；卡名中的逗号写成 `\,`；特征列表用 `|`。
 - [ ] 没有使用已弃用的 `ChooseCharacter` / `ChooseCharacters` / `ChooseCard` / `IfThatCard`（新代码）。
 - [ ] `InMemory` / `Alarm` / `InWaitingRoom` / `InLevel` / `InHand` 放在对应效果之后。
+- [ ] `InMemory` 没有和 `Cont:` 混用；“回忆区有此卡→给其他卡能力”用了 `Cont: Memory` + `MyCard` / `IfOwner`，不是 `InMemory + Cont: GiveSelf`。
+- [ ] 经验卡（等级区有这张卡）使用 `Cont: LevelGiveAllYourCards` + `InLevel`，没有编造 `Experience <卡名>` 条件。
+- [ ] 绊使用 `With BOND` / `Bond <名>`，没有写成 `HasTrait 絆`。
+- [ ] 跨效果记住选择使用 `RememberTargets` + `TargetRemembered` / `RememberedByThisCard`，没有用不持久的 `SaveTargets`。
+- [ ] 0 费手牌使用使用 `HandAction ... { TargetSelf; PlaceOnStage ... }` + `ActivationRequirement`。
+- [ ] 自定义触发（`Recovery`/`Focus`）在文件顶部有 `CustomTriggerIcon` / `CustomTriggerEffect`，高潮卡写 `Trigger <名称>`，没有误写成 `*DoorClimax`。
+- [ ] 战斗对手倒置用 `OnReverseOpponent` / `OnOpponentReverse`，自身倒置才用 `OnReversed`。
+- [ ] 标记放置使用 `TargetSelf + SaveTargets + MarkerTargetsUnderSavedTarget_FaceUp`（或官方参考卡表中的直接 `Marker_FaceUp` 用法）。
+- [ ] 位置使用 `CenterStage` / `Backstage` / `LeftCenterStage` / `MiddleCenterStage` / `RightCenterStage` / `LeftBackStage` / `RightBackStage` 及 `Opponent*` 版本，没有臆造 `FrontRow`/`BackRow`。
+- [ ] 使用 `PlaceOnStage`/`Marker`/`Remember`/`Cont: Memory`/`GainEffectUntil`/`ApplyEffectToPlayerUntil` 等复杂机制时已核对官方参考卡表。
 - [ ] `Quick` / `Slow` / `Instant`、`TimesPerTurn` / `UsesPerTurn` 放在对应效果之后。
 - [ ] `UntilEndOfOpponentsTurn` 放在它要修改的动作之前。
 - [ ] `EndCard` 后没有遗漏的 `}`。
@@ -1861,6 +2818,17 @@ Auto: OnAttack
 18. **`Text` 可能重复**；不要把它当代码。以代码为准。
 19. **`Name` 不能含 `_` 或 `|`；宏参数里的卡名逗号要转义。**
 20. **旧卡可能用 `IfThatCard`、`ChooseCharacter` 等弃用写法；新卡不要模仿。**
+21. **`OnReversed` ≠ `OnReverseOpponent` / `OnOpponentReverse`。** 前者是自身倒置，后两者是这张卡的战斗对手倒置；写反会让效果语义完全相反。
+22. **`recovery` 不是 Door。** 治潮必须用 `Trigger Recovery` 并在文件顶部定义 `CustomTriggerIcon Recovery` / `CustomTriggerEffect Recovery`；不要写成 `*DoorClimax`。
+23. **`InMemory` 不是永续作用域。** 它是 Auto/Act 的后缀；永续给回忆区其他卡能力用 `Cont: Memory`（配合 `MyCard`/`IfOwner`），自身在回忆区用 `Cont: GiveSelfInMemory`/`GiveSelfEverywhere`。
+24. **经验卡不是 `Experience <卡名>` 条件。** 等级区有这张卡 → 用 `Cont: LevelGiveAllYourCards` + `InLevel`；普通“经验 N”才用 `Compare Experience N`。
+25. **绊不是特征。** 用 `With BOND` / `Bond <卡名>`，不要 `HasTrait 絆`。
+26. **`SaveTargets` 不跨效果。** 跨效果记住选择用 `RememberTargets`、`TargetRemembered`、`RememberedByThisCard`；舞台位置用 `RememberSlot`/`PlaceOnRememberedSlot`。
+27. **0 费打出不是 `GainEffect`。** 用 `HandAction Send 1 WaitingRoom NameEquals <卡名> { TargetSelf; PlaceOnStage ... }` + `ActivationRequirement`。
+28. **`Cont: InHand` + `GainSpecialEffect IgnoreColorRequirement` 只解决颜色条件**，不处理“弃指定卡 0 费打出”。
+29. **位置名没有 `FrontRow` / `BackRow`。** 用 `CenterStage` / `Backstage` 及细分位置（`LeftCenterStage`、`MiddleCenterStage`、`RightCenterStage`、`LeftBackStage`、`RightBackStage`、`Opponent*`）。
+30. **`IsColor` 参数写全名**（`Red`/`Green`/`Blue`/`Yellow`）；`Compare` 的 `OrLess`/`OrLower`、`OrMore`/`OrHigher` 引擎都接受，保持参考卡表写法即可。
+31. **数据源冲突时以官方参考卡表为准并报告。** 官方文件也可能有占位符/笔误；遇到可疑差异要交叉验证，不要静默覆盖。
 
 ---
 
@@ -2065,11 +3033,24 @@ TCGToolWS 的卡牌 JSON 是“卡库 + 中文效果文本”，不是 CyberWS �
 | `effect` 的 `<br>` | 分句，逐条翻译成效果块 |
 | `effect` 的 `<img ...>` | 按 19.3 映射为高潮宏/触发图标 |
 | `【LINK】` | `Trait1 Link` + `Text` |
-| `【CX联动】` | 卡头 `Combo 高潮名` + `If Climax 高潮名` |
-| `【反击】` | 事件卡头 `Counter` |
+| `【CX联动】` | 卡头 `Combo 高潮名`（多个用 `Combo A|B`）；若文本是“高潮区有 X / X 放置到高潮区”用 `Auto: OnSpecificClimaxPlay X`（或对应时机 + `If Climax X`）；若只是“手牌中的 X 作为费用放置到休息室”则按实际时机 + 费用写，不强制 `If Climax` |
+| `【反击】` | 事件卡头 `Counter`（角色卡 `【起】【反击】助太刀` 写 `Backup N` 或 `Act_Backup`，**不要**给角色加 `Counter`） |
+| `变身` / `CHANGE` | `Auto: <对应时机>` + `PayCost SendSelf Hand/WaitingRoom` + `SearchLocationForTargets ...` + `Change`（`Change` 把目标放到此卡刚离开的位置） |
+| `SHIFT` | `Auto: Shift { If Compare MyLevel N OrMore { Shift } }` 或宏 `*ClockShift(LEVEL,COLOR)`；与“变身”不同 |
+| 所有区域的此卡获得触发标记 X | 卡头 `ConditionalTrigger <Icon> <条件>`（如 `ConditionalTrigger Choice LocationContains Climax 1 HasTrigger Choice`） |
+| 角色/战斗对手本回合不能再演 | `GainSpecialEffect CannotEncoreThis`（单卡）；不要用玩家级 `BlockEncore`/`BlockOpponentEncore` |
+| 此卡可以攻击对手后列角色 | `GainSpecialEffect CanAttackBackstage`（条件版 `CanAttackBackstageWhere [条件]`） |
+| 特殊费用助太刀 | 卡头 `Backup N` + `Auto: OnUseThisCardsBackup`（额外效果/费用补足）+ `Quick` / `ActivationRequirement`；或完整 `Act_Backup` |
+| 卡文“同名卡最多投入 N 张” / “任意张数” | 卡头 `DeckLimit N` / `Army` |
+| 卡文“没有 X 的话不能从手牌使用” | 卡头 `Requirement StageContains 1 NameContains X` |
+| 高潮宏自带颜色 | 使用 `*ChoiceClimax`/`*StandbyClimax`/`*DoorClimax`/`*GateClimax`/`*BarClimax`/`*BookClimax`/`*BagClimax`/`*WindClimax`/`*ShotClimax` 时通常省略 `Color`；`*2SoulClimax`/自定义触发保留 `Color` |
 | `助太刀N 等级M` | `Backup N` 或 `Act_Backup` + `ActivationRequirement Compare MyLevel M OrMore` |
-| `记忆` | `Memory` 条件 / `InMemory` 标志 |
-| `经验` | `Experience` 比较值 |
+| `记忆` / `MEMORY` | 持续给其他卡能力用 `Cont: Memory` + `MyCard`/`IfOwner`；只在回忆区触发的 Auto/Act 用 `InMemory` 后缀；自身用 `Cont: GiveSelfInMemory` / `GiveSelfEverywhere` |
+| `经验` / `EXPERIENCE` | 等级区有这张卡并给效果用 `Cont: LevelGiveAllYourCards` + `InLevel`；普通“经验 N”用 `Compare Experience N OrMore` |
+| `绊` / `BOND` | `With BOND` 条件 / `Bond <卡名>` 动作（或 `*BondDiscard(CARDNAME)` 等宏）；BOND 是标记不是特征 |
+| 0 费手牌使用（弃指定卡） | `HandAction Send 1 WaitingRoom NameEquals <卡名> { TargetSelf; PlaceOnStage False True True False }` + `ActivationRequirement` |
+| 指定卡跨效果记忆 | `RememberTargets` + `TargetRemembered` / `RememberedByThisCard`（不是 `SaveTargets`） |
+| 标记放到自身下方 | `TargetSelf; SaveTargets; SearchLocationForTargets ...; If HasTarget { Reveal; MarkerTargetsUnderSavedTarget_FaceUp }` |
 
 ### 19.3 高潮图标映射
 
@@ -2079,13 +3060,24 @@ TCGToolWS 的卡牌 JSON 是“卡库 + 中文效果文本”，不是 CyberWS �
 | `standby` | `*StandbyClimax` |
 | `salvage` | `*DoorClimax`（效果与门潮一致） |
 | `soul` + `trigger_soul_count=2` | `*2SoulClimax` |
-| `gate` / `book` / `bar` / `bag` / `shot` / `wind` | 对应的 `*GateClimax` / `*BookClimax` / ... |
+| `gate` | `*GateClimax` |
+| `draw` 或 `book` | `*BookClimax`（抽 1） |
+| `treasure` 或 `bar` | `*BarClimax`（回手 + 库存） |
+| `stock` 或 `bag` | `*BagClimax`（库存） |
+| `bounce` 或 `wind` | `*WindClimax`（弹回对手角色） |
+| `shot` | `*ShotClimax` |
+| `recovery` | `Trigger Recovery` + 文件顶部 `CustomTriggerIcon Recovery` / `CustomTriggerEffect Recovery { ... }`；永续部分需自己写，**绝不能**用 `*DoorClimax` |
+| `focus` | `Trigger Focus` + 文件顶部 `CustomTriggerIcon Focus` / `CustomTriggerEffect Focus { ... }` |
+| `discovery` / `chance` | 新图标；查官方参考卡表确认是否有对应实现，没有则报告，不要猜 |
 
 注意：
 
 - `standby` 高潮即使 `trigger_soul_count=1`，也不要额外写 `Trigger Soul`；`*StandbyClimax` 已经定义触发。
 - `salvage` 不是 CyberWS 的触发名；它对应 CyberWS 的 `Door`。
+- `recovery` 与 `salvage(Door)` 语义不同：Recovery 是“回血或费用 0 角色回手”，且需要自定义触发定义。
 - 没有图标的 `trigger_soul_count=2` 通常是 `*2SoulClimax`。
+- 有图标时，以图标为准，不要只看 `trigger_soul_count`。
+- `effect` 里的图标还可能出现在“永续说明/触发说明”里（如 `[icon:draw]`），高潮卡优先根据 `effect` 描述判断触发效果；不要因为描述中有“抽 1 张卡”“可以”就把高潮卡误判成 `*OptionalDraw`。
 
 ### 19.4 效果文本预处理
 
@@ -2122,13 +3114,27 @@ JSON
 - 复杂卡（如 17、18、56）涉及 `Repeat`、`SaveTargets`、`RememberSlot`、`OpponentSearchLocationForTargets`、`MultipleChoiceQuestion`、`GainEffect`，需要人工复核目标链和费用。
 - `all_cards` 的异画 ID 是否要生成，取决于目标卡库；不需要就只取第一个 ID。
 
+### 19.8 数据源仲裁与版本差异
+
+- 同一 ID 同时存在 TCGToolWS JSON 和官方 CyberWS `CardData.txt` 时：**官方卡表用于校正数值/卡名/效果代码，JSON 用于覆盖官方缺失的新卡；冲突要逐条记录并报告**。
+- 典型冲突：JSON 与官方卡表卡名/特征/数值/张数不一致；JSON 可能缺 promo，官方表也可能缺新卡或有占位符/笔误（例如旧报告发现过占位符卡名、OCR 错字、ID 错位）。
+- 判断顺序建议：官方同 ID 卡表 → JSON 效果原文 → 同系列/同机制卡 → 官方文档表格/`CommonEffects(汉化).txt`。不要因为旧卡表存在就无脑照抄，也不要因为 JSON 更新就无脑覆盖官方。
+- 检验脚本只能查语法/宏/时机，语义仍需按第 14 节清单人工复核高危机机制（见第 22 节）。
+
 ### 19.7 样例
 
 6 张卡的实际转换样例：
 
-`assets/mde-se45_from_json_sample.txt`（本 skill 内）
+`assets/mde-se45_from_json_sample.txt`
 
 它覆盖了：普通自动 + 宏、纯宏卡、事件卡、`*ClimaxExchange`、`*StandbyClimax`、`*2SoulClimax`。
+
+### 19.9 参考卡表优先时仍需报告的情况
+
+- JSON 缺卡：例如 Overlord S99 JSON 只有 001–100，参考卡表有 001–109（101–109 不在 JSON）。
+- JSON 与参考卡表卡名/特征语言不同：中文/日文 JSON 与英文官方卡表（Overlord 参考卡表使用英文 `Name`/`Trait`）时，若目标卡池要求英文卡名/特征，按官方卡表写入并记录映射；若只做效果代码转换，保留 JSON 名并说明差异。
+- 参考卡表自身可能出错：实测出现过参考卡表效果与自身 Text 相反（如文本“对手回合 +1000”代码写成 `If MyTurn`）、把别的卡组特征写进卡（如 Overlord 某卡出现 Quintuplets 特征）、漏右括号等。遇到时以卡文/规则语义为准并在报告里标出，不要机械照抄。
+- JSON 与参考数值不一致（如个别 `power` 差异）：先报告，按官方卡表/卡面确认后再写。
 
 ---
 
@@ -2177,3 +3183,43 @@ JSON
 ## 21. 一句话总结
 
 **先判断卡类型和效果类型，再按“时机 → 费用 → 条件 → 目标 → 动作 → Text”的顺序写；能用宏就用宏，不能用宏就按标准目标链写；最后用第 14 节清单校验。**
+
+---
+
+## 22. 高危机机制速查（其他 Agent 实测问题汇总）
+
+以下模式在其他 Agent 执行本 skill 时被反复写错，生成后逐项核对：
+
+| 机制 | 正确写法 | 常见错误 |
+|---|---|---|
+| `recovery` 潮 | 文件顶部 `CustomTriggerIcon Recovery` + `CustomTriggerEffect Recovery { ... }`；卡头 `Trigger Recovery`；永续部分自己写 | `*DoorClimax` |
+| 战斗对手倒置 | `Auto: OnReverseOpponent` / `Auto: OnOpponentReverse` | `Auto: OnReversed`（自身倒置，语义相反） |
+| CX 联动 | `Combo X` + `Auto: OnSpecificClimaxPlay X`（或相应时机 + `If Climax X`） | 只用 `OnClimaxPlay` 漏参数/漏 Combo |
+| 记忆永续给其他卡 | `Cont: Memory { If MyCard && NameEquals X { GainEffect { ... } } }` | `InMemory` + `Cont: GiveSelf` + `LocationContains Memory ...` |
+| 记忆只在回忆区触发 | `Auto:`/`Act:` 后加 `InMemory` | 把 `InMemory` 当永续作用域 |
+| 经验卡 | `Cont: LevelGiveAllYourCards { ... }` + `InLevel` | 编造 `Experience <卡名>` 条件 |
+| 绊 | `With BOND` / `Bond <卡名>` / `*BondDiscard` | `HasTrait 絆` |
+| 跨效果记住选择 | `RememberTargets` + `TargetRemembered` / `RememberedByThisCard` | `SaveTargets` + `LoadTargets` |
+| 0 费手牌打出 | `HandAction Send 1 WaitingRoom NameEquals <卡名> { TargetSelf; PlaceOnStage ... }` + `ActivationRequirement` | `Cont: InHand` + `GainEffect` |
+| 标记放到自身下 | `TargetSelf; SaveTargets; SearchLocationForTargets ...; If HasTarget { Reveal; MarkerTargetsUnderSavedTarget_FaceUp }` | 直接 `SearchLocationForTargets ... Marker_FaceUp` 导致归属/锚点不明 |
+| 双触发后效果 | `GainSpecialEffect DoubleTrigger` + `GainEffect { Auto: OnThisTriggerCheck { ... } TimesPerTurn 1 Quick }` | 误用 `*OnAttackPay1ToDoubleTrigger` 或当成支付库存 |
+| 前列位置 | `CenterStage` / `LeftCenterStage` / `MiddleCenterStage` / `RightCenterStage` / `Backstage` / `LeftBackStage` / `RightBackStage` 及 `Opponent*` | 臆造 `FrontRow` / `BackRow` 或只用粗粒度 `Stage` |
+| 触发检查相关 | `OnTriggerCheck`（任意角色触发检查）、`OnTriggerCheckClimax`（翻到高潮）、`OnThisTriggerCheck`（这张卡的触发检查） | 混用三种时机 |
+| 数据冲突 | 以官方同 ID 卡表校正并报告；若官方代码与自身 Text 矛盾则按文本语义并标注 | 静默采用 JSON、旧卡表或照抄明显错误 |
+| 等级限制获得能力 | `Cont: GiveSelf { If Compare MyLevel 2 OrMore { GainEffect { Act: ... } } }` | 直接给原 Act 加 `ActivationRequirement` |
+| 攻击次数上限 | `Cont: GiveAll { If Compare AttacksThisTurn 3 OrMore { GainSpecialEffect CannotAttack } }` | 留 TODO 或臆造命令 |
+| 指定图标触发检查 | `Auto: OnTriggerCheck { IfOther IsClimax && HasTrigger Gate { ... } }` | 用 `OnTriggerCheckClimax` 当“指定 gate” |
+| 精确张数 | `TargetLocation Memory; NarrowTargets NameEquals X; If Compare TargetCount 1 Exactly` | 用 `LocationContains ... &&& LocationContainsOrLess` 包办精确计数 |
+| 高潮宏颜色 | 自带颜色的高潮宏省略 `Color`；`*2SoulClimax` 等保留 | 所有高潮都写 `Color` 或都不写 |
+| 助太刀角色 | `Backup N` + `Auto: OnUseThisCardsBackup`，不需要 `Counter` | 给角色加 `Counter` 或漏 `Backup` |
+| 卡组限制/使用条件 | `DeckLimit N`、`Army`、`Requirement ...` | 塞进效果代码或漏字段 |
+| 条件获得触发图标 | 卡头 `ConditionalTrigger Choice LocationContains Climax 1 HasTrigger Choice`（+ `Text` 说明） | 只写 Text 不写字段 |
+| 警铃 | `Auto: ... { ... }` 后另起一行 `Alarm` | 写成前缀 `Alarm: ...` 或漏掉 |
+| 单卡不能再演 | `GainSpecialEffect CannotEncoreThis` | 用 `BlockEncore`/`BlockOpponentEncore`（玩家级整回合封锁） |
+| 伤害取消造成同量伤害 | `Auto: OnDamageCancel { *OptionalBurn(LastDamageGiven) } TimesPerTurn 1` | 固定写 Burn 数值或臆造命令 |
+| 两区域卡互换 | 两边取目标后 `SaveTargets`/`AddCurrentToSavedTargets`/`LoadTargets` + `Exchange`；等级↔休息室用 `*ExchangeCardInLevelWithWaitingRoom(A,B)` | 直接 `Exchange` 但目标不足 2 张 |
+| 变身 vs SHIFT | 变身/CHANGE 用 `Change`；SHIFT 用 `Auto: Shift { ... Shift }` / `*ClockShift` | 把“变身”写成 `Auto: Shift` |
+| 多高潮名 CX 联动 | `Combo A|B` + 实际时机 + 对应费用（如 `Discard 1 NameEquals A|B`） | 把“手牌高潮作为费用”误写成 `If Climax` / `OnSpecificClimaxPlay` |
+| `PlaceOnStage` 任意位置 | `PlaceOnStage False True True False` | 把第一参数 `True`/`False` 语义写反（`True` = 只能空位） |
+| 攻击对手后列 | `GainSpecialEffect CanAttackBackstage` | 留空或只用注释 |
+| 助太刀角色 | `Backup N`，需要额外效果加 `Auto: OnUseThisCardsBackup`；角色不需要 `Counter` | 给角色加 `Counter` 或漏 `Backup` |
