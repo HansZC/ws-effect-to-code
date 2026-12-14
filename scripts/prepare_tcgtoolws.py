@@ -162,13 +162,25 @@ def trigger_guess(type_en: str, icons, soul_count):
 def suggest_macros(type_en: str, effect: str, icons, soul_count):
     out = []
 
-    # Climax: only climax macros / custom trigger notes; do not scan its
-    # reminder text for generic macros like *OptionalDraw.
+    # Climax: only suggest self-contained icon macros when the permanent
+    # +1000/+1 buff is present (or the macro itself has no such buff, e.g. standby).
     if type_en == "Climax":
+        has_global_buff = bool(
+            re.search(r"战斗力[+＋]1000", effect)
+            and re.search(r"灵魂值[+＋]1", effect)
+        )
+        buff_icons = {
+            "choice", "salvage", "door", "gate", "book", "draw",
+            "bar", "treasure", "bag", "stock", "shot", "wind", "bounce",
+        }
         for icon in icons:
-            if icon in ICON_MACRO:
+            if icon in ICON_MACRO and (has_global_buff or icon not in buff_icons):
                 out.append(ICON_MACRO[icon])
-        if not out and not any(icon in CUSTOM_TRIGGER_ICONS for icon in icons) and (soul_count or 0) >= 2:
+        if (
+            not out
+            and not any(icon in CUSTOM_TRIGGER_ICONS for icon in icons)
+            and (soul_count or 0) >= 2
+        ):
             out.append("*2SoulClimax")
         return list(dict.fromkeys(out))
 
@@ -203,20 +215,25 @@ def suggest_macros(type_en: str, effect: str, icons, soul_count):
         and not re.search(r"手牌1张(?:卡)?放置到休息室", effect)
     ):
         out.append("*OptionalHeal")
-    if (
-        re.search(r"时计区顶(?:至多)?1张卡?(?:放置到|送入)库存区", effect)
-        and "手牌" in effect
-        and "休息室" in effect
-    ):
-        out.append("*StockHealer")
-    if re.search(r"看自己卡组顶1张卡[^。]{0,20}卡组顶[或或]休息室", effect):
-        out.append("*Scry")
-    if re.search(r"看自己卡组顶1张卡[^。]{0,20}卡组底", effect):
-        out.append("*ScryToBottom")
+    for line in lines:
+        # StockHealer must be the same ability line (discard hand cost + clock->stock).
+        if (
+            re.search(r"时计区顶(?:至多)?1张卡?(?:放置到|送入)库存区", line)
+            and re.search(r"手牌[中里]?1张|1张手牌", line)
+            and "休息室" in line
+        ):
+            out.append("*StockHealer")
+    for line in lines:
+        # Scry: only 2-way top/WR or top/bottom. 3-way "top/bottom/WR" needs explicit code.
+        if re.search(r"看自己卡组(?:顶|上方)1张", line):
+            has_bottom = ("卡组底" in line or "卡组下方" in line or "卡组下" in line)
+            has_wr = "休息室" in line
+            if has_bottom and not has_wr:
+                out.append("*ScryToBottom")
+            elif has_wr and not has_bottom:
+                out.append("*Scry")
     if re.search(r"休息室(?:的|里)?高潮卡(?:在|有)?2张以下", effect) and "等级-1" in effect:
         out.append("*EarlyPlay2OrLessClimax")
-    if re.search(r"看自己卡组顶1张卡", effect) and "卡组底" in effect:
-        out.append("*ScryToBottom")
     # OptionalDraw only if the draw is not inside a paid cost wrapper.
     for line in lines:
         if (
@@ -227,10 +244,14 @@ def suggest_macros(type_en: str, effect: str, icons, soul_count):
             and not re.search(r"抽了的话|这样做的话", line)
         ):
             out.append("*OptionalDraw")
-    if re.search(r"再演\s*[\[［(（][^\]]{0,60}手牌", effect):
-        out.append("*HandEncore")
-    if re.search(r"再演\s*[\[［(（][^\]]{0,60}卡组顶", effect):
-        out.append("*ClockEncore")
+    for line in lines:
+        # Don't suggest Encore macro when Encore is a gained/quoted ability.
+        if "『" in line or "获得以下能力" in line or "给予以下能力" in line:
+            continue
+        if re.search(r"再演\s*[\[［(（][^\]]{0,60}手牌", line):
+            out.append("*HandEncore")
+        if re.search(r"再演\s*[\[［(（][^\]]{0,60}卡组顶", line):
+            out.append("*ClockEncore")
 
     return list(dict.fromkeys(out))
 
@@ -239,21 +260,42 @@ def convert_card(card_id: str, raw: dict):
     card_type = raw.get("type", "")
     type_en = TYPE_MAP.get(card_type, "Character")
     effect = clean_effect(raw.get("effect", ""))
-    icons = extract_icons(effect)
+    icons = list(dict.fromkeys(extract_icons(effect)))
     soul_count = as_int(raw.get("trigger_soul_count")) or 0
     traits = as_list(raw.get("trait"))
     all_cards = raw.get("all_cards") or []
     all_ids = [c.get("id") for c in all_cards if c.get("id")] or [card_id]
+    # JSON top-level key is the canonical/base card ID. all_cards may list a
+    # variant (S/R/SP) first, so do not blindly use all_ids[0] as the block ID.
+    canonical_id = card_id or all_ids[0]
     combo_names = extract_combo_names(effect)
     backup = extract_backup(effect)
 
     notes = []
     if raw.get("color") not in COLOR_MAP:
         notes.append(f"unknown color: {raw.get('color')!r}")
+    if all_ids and all_ids[0] != canonical_id:
+        notes.append(
+            f"base card id is JSON key '{canonical_id}'; all_cards lists variant ids "
+            f"{all_ids[:4]}; use base id for the card block unless variants are requested"
+        )
     if type_en == "Climax" and not icons and soul_count == 0:
         notes.append("climax has no icon and soul count 0: confirm trigger manually")
     if type_en == "Climax" and "standby" in icons and soul_count == 1:
         notes.append("standby climax with soul_count=1: do not add Trigger Soul; *StandbyClimax already defines it")
+    if type_en == "Climax":
+        has_buff = bool(re.search(r"战斗力[+＋]1000", effect) and re.search(r"灵魂值[+＋]1", effect))
+        self_buff_icons = {
+            "choice", "salvage", "door", "gate", "book", "draw",
+            "bar", "treasure", "bag", "stock", "shot", "wind", "bounce",
+        }
+        for icon in icons:
+            if icon in self_buff_icons and not has_buff:
+                notes.append(
+                    f"climax icon '{icon}' but JSON text has no permanent +1000/+1: "
+                    f"do NOT use self-contained climax macro; write Color + Trigger "
+                    f"{ICON_TRIGGER.get(icon, icon)} + explicit effects"
+                )
     for icon in icons:
         if icon not in ICON_TRIGGER and icon not in ("soul",):
             notes.append(UNKNOWN_ICON_NOTE.format(icon=icon))
@@ -268,7 +310,7 @@ def convert_card(card_id: str, raw: dict):
         elif type_en != "Climax" and icon != "soul":
             notes.append(
                 f"effect text references icon '{icon}' on a non-climax card: "
-                f"this is NOT the card's own trigger; use ConditionalTrigger/HasTrigger if applicable"
+                f"this is NOT the card's own trigger; use HasTrigger/ConditionalTrigger condition if applicable"
             )
 
     suggested_traits = list(traits)
@@ -276,7 +318,7 @@ def convert_card(card_id: str, raw: dict):
         suggested_traits.append("Link")
 
     return {
-        "id": all_ids[0],
+        "id": canonical_id,
         "all_ids": all_ids,
         "type": type_en,
         "type_raw": card_type,
@@ -291,7 +333,7 @@ def convert_card(card_id: str, raw: dict):
         "suggested_traits": suggested_traits,
         "trigger_soul_count": soul_count,
         "trigger_guess": trigger_guess(type_en, icons, soul_count),
-        "icons": list(dict.fromkeys(icons)),
+        "icons": icons,
         "flags": {
             # Counter is an Event header only; character 【起】【反击】助太刀 uses Backup/Act_Backup.
             "counter": type_en == "Event" and "【反击】" in effect,

@@ -56,8 +56,8 @@
 | `type` 角色卡 | `Character:` |
 | `type` 事件卡 | `Event:` |
 | `type` 高潮卡 | `Climax:` |
-| `all_cards[0].id` | 卡号 |
-| `all_cards[1..]` | 可选：`Clone` 或 `Image` 生成异画 |
+| JSON 顶层键 / 基础卡号 | 卡号（`all_cards` 可能把 `...S`/`...R`/`...SP` 异画排在第一位） |
+| `all_cards[1..]` | 可选：`Clone` 或 `Image` 生成异画/异画元数据 |
 | `name` | `Name` |
 | `color` 黄色 | `Color Y` |
 | `color` 红色 | `Color R` |
@@ -78,6 +78,14 @@
 | “那个角色不能使用再演” | `GainSpecialEffect CannotEncoreThis`（单卡；非 `BlockEncore`） |
 | “此卡可以攻击对手后列角色” | `GainSpecialEffect CanAttackBackstage`（条件版 `CanAttackBackstageWhere`） |
 | `助太刀N 等级M`（特殊费用） | `Backup N` + `Auto: OnUseThisCardsBackup` + `Quick`/`ActivationRequirement`；或 `Act_Backup` |
+| `搭乘 [此卡正面朝上作为其他你的「X」的标记]` | `Act: MarkerSelfUnderOther NameEquals <X> { ... }`（或 `_FaceUp` 变体；可带费用） |
+| “此卡的战斗中，对手不能使用事件/助太刀” | `GainSpecialEffect NoEventsOnAttack` / `NoBackupOnAttack` |
+| `SHIFT` | `Auto: Shift { If Compare MyLevel N OrMore { Shift } }` 或 `*ClockShift(LEVEL,COLOR)`（与 `变身/CHANGE` 不同） |
+| 无永续 +1000/+1 的图标高潮 | 不用高潮宏；写 `Color X` + `Trigger <Icon>` + 显式 `Auto: OnPlay`/`Cont` |
+| “触发标记为<X>的高潮放置到高潮区时/触发时” | `OnClimaxPlay { IfOther HasTrigger <Icon> ... }` / `OnTriggerCheck { IfOther HasTrigger <Icon> ... }` |
+| “集中每有 1 张触发标记为 X 的高潮” | `Brainstorm N; TargetBrainstormed; NarrowTargets HasTrigger <Icon>; SetXValue TargetCount; Repeat X { ... }` |
+| `CostOptions` / OR 费用 | `CostOptions 选项1\|选项2` + `PayCost A OR B` |
+| 休息室全部返回卡组洗切 | `Refresh` |
 | 卡文“同名卡最多 N 张” / “任意张数” | `DeckLimit N` / `Army` |
 | 卡文“没有 X 不能从手牌使用” | `Requirement StageContains 1 NameContains X` |
 | `助太刀N 等级M` | `Backup N` 或 `Act_Backup` + `ActivationRequirement Compare MyLevel M OrMore` |
@@ -113,6 +121,7 @@ JSON 的 `<img src="/effect-icons/X.webp">`：
 
 - `standby` 高潮即使 `trigger_soul_count=1`，也不要额外写 `Trigger Soul`；`*StandbyClimax` 已定义触发。
 - 自带颜色的高潮宏（`*ChoiceClimax`/`*StandbyClimax`/`*DoorClimax`/`*GateClimax`/`*BarClimax`/`*BookClimax`/`*BagClimax`/`*WindClimax`/`*ShotClimax`）在官方卡表中通常省略 `Color`；`*2SoulClimax`、`*1K1Climax`、自定义触发高潮需要保留 `Color`。
+- 图标高潮宏还自带 `Cont: GiveAll { 战斗力+1000; 灵魂值+1 }`；如果 JSON 的该高潮只写图标触发说明/`Auto: OnPlay` 效果而没有 `【永】...战斗力+1000，灵魂值+1`，不要用宏，改写 `Color X` + `Trigger <Icon>` + 显式效果（例：W141-113/114 `Trigger Book`）。
 - `salvage` 不是 CyberWS 的触发名，它对应 `Door`。
 - `recovery` 和 `salvage` 不同：Recovery 不能映射到 `*DoorClimax`；必须在文件顶部定义自定义触发。
 - 没有图标、`trigger_soul_count=2` 通常是 `*2SoulClimax`。
@@ -261,6 +270,12 @@ EndCard
 | “从休息室选卡放到此卡下方作标记” | `TargetSelf; SaveTargets; SearchLocationForTargets ...; If HasTarget { Reveal; MarkerTargetsUnderSavedTarget_FaceUp }` | 直接 `SearchLocationForTargets ... Marker_FaceUp` |
 | “执行 2 次触发判定；执行 2 次的话...” | `GainSpecialEffect DoubleTrigger` + `GainEffect { Auto: OnThisTriggerCheck { ... } TimesPerTurn 1 Quick }` | `*OnAttackPay1ToDoubleTrigger`（那是支付 1 库存） |
 | 角色在前列/后列/中央 | `CenterStage`/`MiddleCenterStage`/`LeftCenterStage`/`RightCenterStage`/`Backstage`/`LeftBackStage`/`RightBackStage`；对手加 `Opponent` 前缀 | `FrontRow`/`BackRow` |
+| “你的触发标记为<X>的高潮放置到高潮区时/触发时” | `OnClimaxPlay { IfOther HasTrigger <Icon> ... }` / `OnTriggerCheck { IfOther HasTrigger <Icon> ... }` | 忽略图标条件只判任意高潮 |
+| “集中每有 1 张触发标记为 X 的高潮” | `Brainstorm N; TargetBrainstormed; NarrowTargets HasTrigger <Icon>; SetXValue TargetCount; Repeat X { ... }` | `PerClimax`（只按任意高潮数，不过滤图标） |
+| “此卡的战斗中，对手不能使用事件/助太刀” | `NoEventsOnAttack` / `NoBackupOnAttack` | `CannotUseEvents`/`CannotUseBackup`（那是己方限制） |
+| “搭乘 [此卡正面朝上作为其他你的「X」的标记]” | `Act: MarkerSelfUnderOther NameEquals <X> { ... }`（或带费用） | 无 |
+| 休息室全部返回卡组洗切 | `Refresh` | 手写 WaitingRoom→Deck 循环（可用但优先 Refresh） |
+| 看自己卡组顶至多 3 张，选择 1 张加入手牌、1 张放库存、其余休息室 | `Peek Deck 3; ChooseCardsFromTargets 0 1 Any; MoveCard Hand; TargetLocation ScryArea; ChooseCardsFromTargets 0 1 Any; MoveCard Stock; PutTheRestIntoTheWaitingRoom` | 第二次选择忘记 `TargetLocation ScryArea` |
 | “不能进行第 4 次以上攻击” | `TargetLocation Stage; GainEffect { Cont: GiveAll { If Compare AttacksThisTurn 3 OrMore { GainSpecialEffect CannotAttack } } }` | 空着不写 |
 | “等级 N 以上获得以下能力” | `Cont: GiveSelf { If Compare MyLevel N OrMore { GainEffect { Act: ... } } }` | 只给原 Act 加 `ActivationRequirement` |
 | “触发标记是 [gate] 的高潮时” | `Auto: OnTriggerCheck { IfOther IsClimax && HasTrigger Gate { ... } }` | `OnTriggerCheckClimax`（那是任意高潮） |

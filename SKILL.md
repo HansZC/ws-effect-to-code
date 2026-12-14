@@ -64,8 +64,8 @@ Mapping rules:
 | JSON | CardData |
 |---|---|
 | `type` 角色卡/事件卡/高潮卡 | `Character:` / `Event:` / `Climax:` |
-| `all_cards[0].id` | 卡号 |
-| `all_cards[1..]` | optional `Clone`/`Image` |
+| JSON top-level key (base ID) | 卡号（`all_cards` 里可能把 `...S`/`...R`/`...SP` 异画列在第一位，不要用异画 ID 作为卡块 ID） |
+| `all_cards[1..]` | optional `Clone`/`Image`/variant metadata |
 | `color` 黄色/红色/蓝色/绿色 | `Y` / `R` / `B` / `G` |
 | `level`/`cost`/`power`/`soul` | same; `"-"` omit |
 | `trait` | `Trait1`/`Trait2`/`Trait3`; add `Trait1 Link` when `【LINK】` is present |
@@ -78,6 +78,12 @@ Mapping rules:
 | `【反击】` | `Counter` on event (character backup uses `Backup N` / `Act_Backup`, never `Counter`) |
 | `变身` / `CHANGE` | `Auto: <timing>` + `PayCost SendSelf Hand/WaitingRoom` + `SearchLocationForTargets ...` + `Change` |
 | `SHIFT` | `Auto: Shift { If Compare MyLevel N OrMore { Shift } }` or `*ClockShift(LEVEL,COLOR)` (different from 变身/CHANGE) |
+| `搭乘` | `Act: MarkerSelfUnderOther NameEquals <其他角色卡名> { ... }`（官方也见 `MarkerSelfUnderOther_FaceUp`；把此卡表侧放到指定己方角色下方作为标记并执行效果） |
+| “此卡的战斗中，对手不能使用事件/助太刀” | `GainSpecialEffect NoEventsOnAttack` / `NoBackupOnAttack`（放在 `Cont: GiveSelf` / `GainEffect` 内）；不是己方限制用 `CannotUseEvents`/`CannotUseBackup` |
+| 无永续 +1000/+1 的图标高潮 | 不要用 `*BookClimax` 等自带永续加成的宏；写 `Color X` + `Trigger <Icon>` + 显式 `Auto: OnPlay`/`Cont` |
+| “你的触发标记为<X>的高潮放置到高潮区时” | `Auto: OnClimaxPlay { TargetOther; IfOther HasTrigger <Icon> { ... } }`（`TargetOther` 可取可省） |
+| “你的触发标记为<X>的高潮触发时” | `Auto: OnTriggerCheck { IfOther HasTrigger <Icon> { ... } }`（或 `OnTriggerCheckClimax` + `IfOther HasTrigger <Icon>`） |
+| 高潮进场效果 | 高潮卡的 `Auto: OnPlay` 表示“此卡从手牌放置到高潮区时” |
 | 所有区域此卡获得触发标记 X | header `ConditionalTrigger <Icon> <condition>` e.g. `ConditionalTrigger Choice LocationContains Climax 1 HasTrigger Choice` |
 | 角色/战斗对手不能再演 | `GainSpecialEffect CannotEncoreThis` (single-card; not player-level `BlockEncore`/`BlockOpponentEncore`) |
 | 此卡可以攻击对手后列角色 | `GainSpecialEffect CanAttackBackstage` |
@@ -109,6 +115,8 @@ Climax icons:
 > Do not add `Trigger Soul` to a `standby` climax merely because `trigger_soul_count=1`; `*StandbyClimax` already defines the trigger. Custom triggers (`recovery`, `focus`) need file-level definitions before the first card; see `references/effect-dsl.md` section 3.5.
 >
 > Color: climax macros such as `*ChoiceClimax`, `*StandbyClimax`, `*DoorClimax`, `*GateClimax`, `*BarClimax`, `*BookClimax`, `*BagClimax`, `*WindClimax`, `*ShotClimax` set their own color in CommonEffects; official CardData usually omits `Color` for these. `*2SoulClimax` / `*1K1Climax` do not set color, so keep `Color`. When a custom trigger (`Recovery`/`Focus`) is used, write `Color` explicitly if the card has one.
+>
+> **Climax macro caveat:** icon macros like `*BookClimax` bundle `Cont: GiveAll { GainPower 1000; GainSoul 1 }` in addition to the trigger. If the JSON text of a climax card does **not** contain the permanent `【永】全部角色战斗力+1000，灵魂值+1` line (only a trigger reminder and/or an on-play effect), do **not** use the self-contained macro; write `Color X`, `Trigger <Icon>`, and the explicit `Auto: OnPlay`/`Cont` effects (see W141-113/114).
 
 ## Quick syntax rules
 
@@ -158,6 +166,13 @@ Climax icons:
 - **Damage cancel same amount:** `Auto: OnDamageCancel { *OptionalBurn(LastDamageGiven) }` (+ `TimesPerTurn 1` if limited).
 - **Marker placement:** both the explicit `TargetSelf + SaveTargets + MarkerTargetsUnderSavedTarget_FaceUp` pattern and direct `Marker_FaceUp`/`Marker_FaceDown` (put current target under this card) are used in official tables; match the official table when available.
 - **Data conflict:** if official code contradicts its own listed Text (known in real sets), follow the Text/JSON effect semantic, add a report note, and don't silently copy the apparent bug.
+- **Official table OCR/typos & extra cards:** for card names/traits, if the official reference table has obvious OCR corruption vs JSON/card text (e.g. アリー vs マリー, ブラウダ vs プラウダ, 黑森峰 vs 黒森峰), keep JSON's correct name/trait and report the conflict; use the official table for effect-code mechanics. Official tables may also contain T/P promo/parallel cards absent from JSON.
+- **Cost syntax:** OR costs use `CostOptions 选项1|选项2` on the line before `PayCost A OR B`; `Discard X Any` allows X; `SendClimax WaitingRoom` has no name filter (guard with `If Climax X`/`Combo`, don't append `NameEquals`); `Act: MarkerSelfUnderOther NameEquals <card>` is the 搭乘/marker-as-cost pattern.
+- **Icon-filtered brainstorm:** use `Brainstorm N; TargetBrainstormed; NarrowTargets HasTrigger <Icon>; SetXValue TargetCount; If Compare X 1 OrMore { Repeat X { ... } }`; `PerClimax` only iterates any climax.
+- **Sequential Peek picks:** after moving one card out of ScryArea, re-acquire remaining cards with `TargetLocation ScryArea` before choosing the next card.
+- **Macro Text:** macros that already contain `Text` (check CommonEffects) usually replace a standalone `Text` line; do not blindly add JSON `Text` after them or preview text will duplicate. Keep `Text` when the macro is code-only or the reference card table requires exact JSON text.
+- **Refresh / MillUpTo / MoveCard:** `Refresh` returns all waiting-room cards to deck and shuffles; `MillUpTo Deck N` creates targets from milled cards; `MoveCard Opponent*` uses the opponent's zone as destination for opponent-owned targets.
+- **AllYourCharacters:** official tables still use `AllYourCharacters HasTrait X` for “全部是 X” (note engine returns false when you have 0 characters); if non-vacuous semantics are required, use `Not StageContains 1 Not HasTrait X` and report.
 
 ## MCP server
 
@@ -223,8 +238,10 @@ Key sections: 4 timings, 5 costs, 6 conditions, 7 targets, 8 actions, 10 macros,
 ## Definition of done
 
 - `validate_carddata.py` reports 0 errors.
-- Every effect has its `Text` directly after it.
-- No deprecated `ChooseCharacter`/`ChooseCharacters`/`ChooseCard`/`IfThatCard`.
+- Every effect has its `Text` directly after it, unless a macro already embeds its own `Text` (then do not duplicate; follow the reference card table).
+- No deprecated `ChooseCharacter`/`ChooseCharacters`/`ChooseCard`/`IfThatCard` in hand-written code (legacy official macros may contain them).
+- Card block IDs use the JSON top-level key/base ID, never an `all_cards[0]` variant ID such as `...S`/`...R`.
+- Icon climax macros (`*BookClimax` etc.) are used only when the JSON has the permanent `+1000/+1` buff line; otherwise explicit `Color` + `Trigger <Icon>` + `Auto: OnPlay`/`Cont` is used.
 - Trigger, Combo, Link, Backup, Counter, Memory/Experience/BOND/HandAction are derived from the JSON text/icons, not guessed silently.
 - Custom triggers (`Recovery`, `Focus`) have file-level `CustomTriggerIcon` / `CustomTriggerEffect` definitions and cards use `Trigger <Name>`.
 - Complex cards (`Repeat`, `SaveTargets`, `RememberTargets`, `RememberSlot`, `ScheduleEffect`, `MultipleChoiceQuestion`, `GainEffect`, `HandAction`, `Cont: Memory`, `Cont: LevelGiveAllYourCards`) are manually reviewed.
@@ -239,6 +256,7 @@ Key sections: 4 timings, 5 costs, 6 conditions, 7 targets, 8 actions, 10 macros,
 - `OnReversed` and `OnOpponentReverse`/`OnReverseOpponent` are opposite perspectives.
 - `变身` is CHANGE (`Change`), not `Auto: Shift`; `SHIFT` is the clock-swap keyword.
 - `Counter` belongs to Event headers only; character backups use `Backup` / `Act_Backup`.
-- `all_cards` may contain alternate IDs; choose the main ID unless the target card pool needs variants.
-- Three promo cards (e.g. `MDE/SE45-P01`–`P03`) may be missing from the JSON; official tables may also contain cards absent from the JSON.
+- `all_cards` may contain variant IDs (`...S`/`...R`/`...SP`) and often puts a variant first; the card block ID must be the JSON top-level key/base ID unless the target card pool needs variants.
+- Promo/T cards (e.g. `MDE/SE45-P01`–`P03`, `GUP/W141-T01`–`T38`/`P01`) may be absent from the JSON; official tables may also contain cards absent from the JSON. Report them, don't fabricate.
+- Official reference tables may have OCR typos in names/traits (e.g. アリー/マリー, ブラウダ/プラウダ); keep the JSON/card text spelling and report the discrepancy, while still using the official table for effect mechanics.
 - Effect text is natural language; a deterministic script cannot fully translate it. Use the guide and review complex cards.
