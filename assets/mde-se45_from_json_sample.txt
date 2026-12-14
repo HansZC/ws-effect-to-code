@@ -1,0 +1,90 @@
+// Sample conversion: TCGToolWS data/card-data/mde-se45.json -> CyberWS CardData.txt
+// Generated with WS_effect_coding_guide.md
+// Purpose: validate the JSON -> DSL mapping; not the full set.
+
+Character: MDE/SE45-01
+Name “りんごが大好きニューフェイス”フレイア
+Color Y
+Level 0
+Cost 0
+Power 500
+Trait1 音楽
+Trait2 ワルキューレ
+Auto: StartClimaxPhase
+{
+	Peek Deck 1
+	EndPeek
+}
+Text 【自】你的高潮阶段开始时，你可以看自己卡组顶1张卡。（看的卡放回原处）
+*Act1RestSelfCheck3Add1Brainstorm
+Text 【起】集中 BRAINSTORM [(1) 这张卡横置] 你将自己卡组顶4张卡放置到休息室。那些卡中每有1张高潮卡，执行以下行动。『你看自己卡组顶至多3张卡，选择至多1张卡加入手牌，其余的卡放置到休息室。』
+EndCard
+
+
+Character: MDE/SE45-07
+Name それぞれの想い フレイア＆ミラージュ
+Color Y
+Level 0
+Cost 0
+Power 3500
+Trait1 音楽
+Trait2 ワルキューレ
+*GiveAllOpponentsEncore2
+*DropSearch(音楽|パイロット)
+EndCard
+
+
+Event: MDE/SE45-21
+Name いつかこの声が果てるその日まで
+Color Y
+Level 2
+Cost 0
+Requirement StageContains 1 HasTrait 音楽|パイロット
+Effect:
+{
+    MultipleChoiceQuestion 1.look at your deck, choose up to one "音楽" or "パイロット" character, show it to your opponent, add it to your hand.\n2.Choose one of your characters, and during that turn, it gets +3000 power and puts this card into your stock.|1|2
+    If Answer 0
+    {
+        SearchDeck HasTrait 音楽|パイロット
+    }
+    Else
+    {
+        *GiveCharacterPower(3000,Any)
+        TargetSelf
+        MoveCard Stock
+    }
+}
+Text 你没有《音楽》或《パイロット》的角色的话，这张卡不能从手牌中使用。
+Text 以下2个效果选择其中1个执行。
+Text 『あなたは自分の山札を見て、《音楽》か《パイロット》のキャラを1枚まで選んで相手に見せ、手札に加え、その山札をシャッフルする。』
+Text 『あなたは自分のキャラを1枚選び、そのターン中、パワーを＋3000し、このカードをストック置場に置く。』
+EndCard
+
+
+Character: MDE/SE45-35
+Name “瞬間完全燃焼”美雲
+Color R
+Level 0
+Cost 0
+Power 2500
+Trait1 音楽
+Trait2 ワルキューレ
+*ClimaxExchange
+EndCard
+
+
+Climax: MDE/SE45-57
+Name ジリティック♡BEGINNER
+*StandbyClimax
+Text 【永】【Link】 超時空ヴィーナス
+Trait1 Link
+EndCard
+
+
+// JSON name is "Diva in Abyss"; the existing CyberWS CardData uses
+// "不確定性☆COSMIC MOVEMENT" for this ID. Confirm which name is correct.
+Climax: MDE/SE45-59
+Name Diva in Abyss
+Color R
+*2SoulClimax
+EndCard

@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+"""Normalize a TCGToolWS card-data JSON into a CyberWS conversion worksheet.
+
+Usage:
+  python3 prepare_tcgtoolws.py mde-se45.json --out worksheet.json
+  python3 prepare_tcgtoolws.py mde-se45.json --format md --out worksheet.md
+
+This script does deterministic normalization only. It does NOT translate
+natural-language effects into CardData code; it prepares the data for an LLM
+using references/effect-dsl.md and references/tcgtoolws-json.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import re
+import sys
+from pathlib import Path
+
+TYPE_MAP = {"角色卡": "Character", "事件卡": "Event", "高潮卡": "Climax"}
+COLOR_MAP = {
+    "黄色": "Y", "黄": "Y",
+    "红色": "R", "红": "R",
+    "蓝色": "B", "蓝": "B",
+    "绿色": "G", "绿": "G",
+}
+ICON_TRIGGER = {
+    "choice": "Choice",
+    "standby": "Standby",
+    "salvage": "Door",
+    "gate": "Gate",
+    "book": "Book",
+    "bar": "Bar",
+    "bag": "Bag",
+    "shot": "Shot",
+    "wind": "Wind",
+    "door": "Door",
+}
+ICON_MACRO = {
+    "choice": "*ChoiceClimax",
+    "standby": "*StandbyClimax",
+    "salvage": "*DoorClimax",
+    "door": "*DoorClimax",
+    "gate": "*GateClimax",
+    "book": "*BookClimax",
+    "bar": "*BarClimax",
+    "bag": "*BagClimax",
+    "shot": "*ShotClimax",
+    "wind": "*WindClimax",
+}
+
+
+def clean_effect(value: str) -> str:
+    value = re.sub(r"<br\s*/?>", "\n", value or "", flags=re.I)
+    value = re.sub(
+        r'<img[^>]*src="[^"]*/effect-icons/([^"]+)\.webp"[^>]*>',
+        lambda m: f"[icon:{m.group(1)}]",
+        value,
+        flags=re.I,
+    )
+    value = re.sub(r"<[^>]+>", "", value)
+    return html.unescape(value).replace("\u00a0", " ")
+
+
+def as_list(value):
+    if value in (None, "-", ""):
+        return []
+    if isinstance(value, list):
+        return [str(v) for v in value if str(v) not in ("-", "")]
+    return [str(value)]
+
+
+def as_int(value):
+    if value in (None, "-", ""):
+        return None
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, int):
+        return value
+    try:
+        return int(str(value).strip())
+    except ValueError:
+        return value
+
+
+def extract_icons(effect: str):
+    return re.findall(r"\[icon:([A-Za-z0-9_\-]+)\]", effect)
+
+
+def extract_combo_names(effect: str):
+    # Prefer quoted names near 高潮区有 / CX联动; fall back to all quoted names.
+    names = []
+    for m in re.finditer(r"高潮区有[^「『\n]*[「『]([^」』]+)[」』]", effect):
+        names.append(m.group(1))
+    if not names and "【CX联动】" in effect:
+        for m in re.finditer(r"[「『]([^」』]+)[」』]", effect):
+            names.append(m.group(1))
+    return list(dict.fromkeys(names))
+
+
+def extract_backup(effect: str):
+    m = re.search(r"助太刀\s*(\d+)\s*等级\s*(\d+)", effect)
+    if not m:
+        return None
+    return {"power": int(m.group(1)), "level": int(m.group(2))}
+
+
+def trigger_guess(type_en: str, icons, soul_count):
+    if type_en == "Character":
+        return "Soul" if (soul_count or 0) >= 1 else None
+    if type_en == "Climax":
+        for icon in ("choice", "standby", "salvage", "door", "gate", "book", "bar", "bag", "shot", "wind"):
+            if icon in icons:
+                return ICON_TRIGGER[icon]
+        if (soul_count or 0) >= 2:
+            return "DoubleSoul"
+        if (soul_count or 0) == 1:
+            return "Soul"
+    return None
+
+
+def suggest_macros(type_en: str, effect: str, icons, soul_count):
+    out = []
+
+    # Climax macros first.
+    if type_en == "Climax":
+        for icon in icons:
+            if icon in ICON_MACRO:
+                out.append(ICON_MACRO[icon])
+        if not out and (soul_count or 0) >= 2:
+            out.append("*2SoulClimax")
+
+    if "对手全部的角色" in effect and "再演" in effect:
+        out.append("*GiveAllOpponentsEncore2")
+
+    if (
+        ("手牌中1张高潮卡放置到休息室" in effect or "手牌中的1张高潮卡放置到休息室" in effect)
+        and ("休息室选择1张高潮卡返回手牌" in effect or "休息室选择1张高潮卡加入手牌" in effect)
+    ):
+        out.append("*ClimaxExchange")
+
+    if "自己的卡组找至多1张" in effect and "加入手牌" in effect and "角色卡" in effect:
+        traits = re.findall(r"《([^》]+)》", effect)
+        if traits:
+            out.append("*DropSearch(" + "|".join(dict.fromkeys(traits)) + ")")
+
+    if "时计区顶1张卡放置到休息室" in effect and "可以" in effect:
+        out.append("*OptionalHeal")
+    if "抽1张卡" in effect and "可以" in effect:
+        out.append("*OptionalDraw")
+    if re.search(r"再演\s*[\[［(（][^\]]{0,60}手牌", effect):
+        out.append("*HandEncore")
+    if re.search(r"再演\s*[\[［(（][^\]]{0,60}卡组顶", effect):
+        out.append("*ClockEncore")
+
+    return list(dict.fromkeys(out))
+
+
+def convert_card(card_id: str, raw: dict):
+    card_type = raw.get("type", "")
+    type_en = TYPE_MAP.get(card_type, "Character")
+    effect = clean_effect(raw.get("effect", ""))
+    icons = extract_icons(effect)
+    soul_count = as_int(raw.get("trigger_soul_count")) or 0
+    traits = as_list(raw.get("trait"))
+    all_cards = raw.get("all_cards") or []
+    all_ids = [c.get("id") for c in all_cards if c.get("id")] or [card_id]
+    combo_names = extract_combo_names(effect)
+    backup = extract_backup(effect)
+
+    notes = []
+    if raw.get("color") not in COLOR_MAP:
+        notes.append(f"unknown color: {raw.get('color')!r}")
+    if type_en == "Climax" and not icons and soul_count == 0:
+        notes.append("climax has no icon and soul count 0: confirm trigger manually")
+    if type_en == "Climax" and "standby" in icons and soul_count == 1:
+        notes.append("standby climax with soul_count=1: do not add Trigger Soul; *StandbyClimax already defines it")
+
+    suggested_traits = list(traits)
+    if ("【LINK】" in effect or "【Link】" in effect) and "Link" not in suggested_traits:
+        suggested_traits.append("Link")
+
+    return {
+        "id": all_ids[0],
+        "all_ids": all_ids,
+        "type": type_en,
+        "type_raw": card_type,
+        "name": raw.get("name", ""),
+        "color": COLOR_MAP.get(raw.get("color"), "?"),
+        "color_raw": raw.get("color"),
+        "level": as_int(raw.get("level")),
+        "cost": as_int(raw.get("cost")),
+        "power": as_int(raw.get("power")),
+        "soul": as_int(raw.get("soul")),
+        "traits": traits,
+        "suggested_traits": suggested_traits,
+        "trigger_soul_count": soul_count,
+        "trigger_guess": trigger_guess(type_en, icons, soul_count),
+        "icons": list(dict.fromkeys(icons)),
+        "flags": {
+            "counter": "【反击】" in effect,
+            "link": "【LINK】" in effect or "【Link】" in effect,
+            "memory": "记忆" in effect,
+            "experience": "经验" in effect,
+            "combo": combo_names,
+        },
+        "backup": backup,
+        "suggested_macros": suggest_macros(type_en, effect, icons, soul_count),
+        "effect_lines": [ln.strip() for ln in effect.splitlines() if ln.strip()],
+        "notes": notes,
+    }
+
+
+def render_markdown(doc: dict):
+    lines = [
+        "# TCGToolWS conversion worksheet",
+        "",
+        f"Source: `{doc['source']}`",
+        f"Cards: {len(doc['cards'])}",
+        "",
+    ]
+    for c in doc["cards"]:
+        lines += [
+            f"## {c['id']} — {c['name']}",
+            "",
+            f"- type: `{c['type']}`",
+            f"- color: `{c['color']}` ({c['color_raw']})",
+            f"- level/cost/power/soul: `{c['level']}` / `{c['cost']}` / `{c['power']}` / `{c['soul']}`",
+            f"- traits: `{', '.join(c['traits']) or '-'}`",
+            f"- suggested_traits: `{', '.join(c['suggested_traits']) or '-'}`",
+            f"- trigger_soul_count: `{c['trigger_soul_count']}` -> guess `{c['trigger_guess']}`",
+            f"- icons: `{', '.join(c['icons']) or '-'}`",
+            f"- flags: `{json.dumps(c['flags'], ensure_ascii=False)}`",
+            f"- backup: `{json.dumps(c['backup'], ensure_ascii=False)}`",
+            f"- suggested macros: `{', '.join(c['suggested_macros']) or '-'}`",
+        ]
+        if c["notes"]:
+            lines.append("- notes:")
+            lines += [f"  - {n}" for n in c["notes"]]
+        lines += ["", "Effect lines:", "```text"]
+        lines += c["effect_lines"]
+        lines += ["```", ""]
+    return "\n".join(lines)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Normalize TCGToolWS card JSON for CyberWS conversion")
+    ap.add_argument("input", help="TCGToolWS CardData JSON path")
+    ap.add_argument("--out", help="Output path; default stdout")
+    ap.add_argument("--format", choices=["json", "md"], default="json")
+    args = ap.parse_args()
+
+    path = Path(args.input)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise SystemExit("Input JSON must be an object keyed by card ID")
+
+    cards = [convert_card(cid, raw) for cid, raw in data.items()]
+    doc = {"source": str(path), "cards": cards}
+
+    if args.format == "json":
+        text = json.dumps(doc, ensure_ascii=False, indent=2)
+    else:
+        text = render_markdown(doc)
+
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+        print(f"wrote {args.out}: {len(cards)} cards", file=sys.stderr)
+    else:
+        print(text)
+
+
+if __name__ == "__main__":
+    main()

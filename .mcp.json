@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "ws-effect-to-code": {
+      "type": "stdio",
+      "command": "python3",
+      "args": ["${workspaceFolder}/mcp_server.py"]
+    }
+  }
+}
