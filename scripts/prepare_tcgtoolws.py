@@ -267,18 +267,27 @@ def convert_card(card_id: str, raw: dict):
     all_ids = [c.get("id") for c in all_cards if c.get("id")] or [card_id]
     # JSON top-level key is the canonical/base card ID. all_cards may list a
     # variant (S/R/SP) first, so do not blindly use all_ids[0] as the block ID.
-    canonical_id = card_id or all_ids[0]
+    # Exception: when the key itself is absent from all_cards (only S/SP exist),
+    # that remaining code is the card's real code.
+    notes = []
+    if card_id and card_id not in all_ids:
+        canonical_id = all_ids[0]
+        notes.append(
+            f"JSON key '{card_id}' is absent from all_cards; the only real card code is "
+            f"'{all_ids[0]}'; use it as the card block id"
+        )
+    else:
+        canonical_id = card_id or all_ids[0]
+        if all_ids[0] != canonical_id:
+            notes.append(
+                f"base card id is JSON key '{canonical_id}'; all_cards lists variant ids "
+                f"{all_ids[:4]}; use base id for the card block unless variants are requested"
+            )
     combo_names = extract_combo_names(effect)
     backup = extract_backup(effect)
 
-    notes = []
     if raw.get("color") not in COLOR_MAP:
         notes.append(f"unknown color: {raw.get('color')!r}")
-    if all_ids and all_ids[0] != canonical_id:
-        notes.append(
-            f"base card id is JSON key '{canonical_id}'; all_cards lists variant ids "
-            f"{all_ids[:4]}; use base id for the card block unless variants are requested"
-        )
     if type_en == "Climax" and not icons and soul_count == 0:
         notes.append("climax has no icon and soul count 0: confirm trigger manually")
     if type_en == "Climax" and "standby" in icons and soul_count == 1:

@@ -64,7 +64,7 @@ Mapping rules:
 | JSON | CardData |
 |---|---|
 | `type` 角色卡/事件卡/高潮卡 | `Character:` / `Event:` / `Climax:` |
-| JSON top-level key (base ID) | 卡号（`all_cards` 里可能把 `...S`/`...R`/`...SP` 异画列在第一位，不要用异画 ID 作为卡块 ID） |
+| JSON top-level key (base ID) | 卡号（`all_cards` 里可能把 `...S`/`...R`/`...SP` 异画列在第一位，不要用异画 ID 作为卡块 ID；**例外**：顶层键本身不在 `all_cards` 中时——例如只有 `125S/126S/127S`——用实际存在的那个卡号） |
 | `all_cards[1..]` | optional `Clone`/`Image`/variant metadata |
 | `color` 黄色/红色/蓝色/绿色 | `Y` / `R` / `B` / `G` |
 | `level`/`cost`/`power`/`soul` | same; `"-"` omit |
@@ -129,6 +129,8 @@ Climax icons:
 - `SearchLocationForTargets` does **not** reveal or shuffle; `SearchDeck` does.
 - `Reveal` returns cards; `RevealTargets` does not.
 - `Peek` moves cards to ScryArea; `EndPeek` returns them; `PutTheRestIntoTheWaitingRoom` discards them.
+- 「看」用 `Peek`（私有）；「公开/展示」才用 `RevealUpTo`（公开全部）。
+- 「选择1张」= `1 1` / 强制 `ChooseCharacterFromTargets`；「选择至多1张」= `0 1` / `_Optional`。
 - `Text` is display-only; the code is authoritative.
 - `Requirement` before an effect; `ActivationRequirement`, `InMemory`, `Alarm`, `InLevel`, `Quick`, `Slow`, `TimesPerTurn` after it.
 - `Army` = unlimited copies of the same name, not a combat keyword.
@@ -171,6 +173,12 @@ Climax icons:
 - **Icon-filtered brainstorm:** use `Brainstorm N; TargetBrainstormed; NarrowTargets HasTrigger <Icon>; SetXValue TargetCount; If Compare X 1 OrMore { Repeat X { ... } }`; `PerClimax` only iterates any climax.
 - **Sequential Peek picks:** after moving one card out of ScryArea, re-acquire remaining cards with `TargetLocation ScryArea` before choosing the next card.
 - **Macro Text:** macros that already contain `Text` (check CommonEffects) usually replace a standalone `Text` line; do not blindly add JSON `Text` after them or preview text will duplicate. Keep `Text` when the macro is code-only or the reference card table requires exact JSON text.
+- **Condition scope by sentence:** a leading condition («your turn», «this card is in the center») governs every comma clause up to the period. E.g. 046 `【永】你的回合中，不能侧面攻击，有指示物的话＋5000` means both clauses are inside `If MyTurn`. See `references/effect-dsl.md` §6.6.
+- **Macro semantics, not macro name:** read the `Define:` body and its embedded `Text` before using a macro. `*RunInFrontOfCharacter` is “move to an empty slot that faces an opponent” (081), not “if facing an opponent, move to any empty slot” (063); using it also replaces the card's printed text.
+- **Damage immunity must keep its battle window:** `ReceiveNoDamageFromAutoEffects` granted as a `Cont` needs `If InBattle && Not Phase Encore` inside the granted effect (`references/effect-dsl.md` §12.37).
+- **“Look” vs “reveal”:** use `Peek` + `RevealTargets` for private look; `RevealUpTo` only when the text says 公开/展示 (`§12.7`).
+- **“Put those cards on the bottom in any order”:** `Mill N → SaveTargets → TargetTop WaitingRoom N → IfTarget InSavedTargets { MoveCardToBottom Deck; Reorder } → AddSavedToCurrentTargets`; plain `MoveCardToBottom` loses the order choice (`§12.63`).
+- **Guard optional targets and small target sets:** `If HasTarget` after `Peek`/`RevealUpTo` before choosing; check `TargetCount ≥ 2` before `Reorder`; check exactly 2 targets before `Exchange`; don't add `Quick` unless the text implies it (`§12.64`).
 - **Refresh / MillUpTo / MoveCard:** `Refresh` returns all waiting-room cards to deck and shuffles; `MillUpTo Deck N` creates targets from milled cards; `MoveCard Opponent*` uses the opponent's zone as destination for opponent-owned targets.
 - **AllYourCharacters:** official tables still use `AllYourCharacters HasTrait X` for “全部是 X” (note engine returns false when you have 0 characters); if non-vacuous semantics are required, use `Not StageContains 1 Not HasTrait X` and report.
 
@@ -240,7 +248,11 @@ Key sections: 4 timings, 5 costs, 6 conditions, 7 targets, 8 actions, 10 macros,
 - `validate_carddata.py` reports 0 errors.
 - Every effect has its `Text` directly after it, unless a macro already embeds its own `Text` (then do not duplicate; follow the reference card table).
 - No deprecated `ChooseCharacter`/`ChooseCharacters`/`ChooseCard`/`IfThatCard` in hand-written code (legacy official macros may contain them).
-- Card block IDs use the JSON top-level key/base ID, never an `all_cards[0]` variant ID such as `...S`/`...R`.
+- Card block IDs use the JSON top-level key/base ID, never an `all_cards[0]` variant ID such as `...S`/`...R`. If the top-level key itself is absent from `all_cards` (only S/SP variants exist, e.g. 125S/126S/127S), use the code that actually exists.
+- Every ability's condition scope is checked against the sentence period; a leading condition covers all comma clauses (no flattened-out buffs).
+- Every used macro's body and embedded Text are checked against the card text, not just the macro name.
+- “Look at top N” uses `Peek`; `RevealUpTo` only when the text says 公开/展示.
+- Optional targets (`Peek`/`RevealUpTo`/search) have `If HasTarget`; `Reorder` has ≥2 targets; `Exchange` has exactly 2.
 - Icon climax macros (`*BookClimax` etc.) are used only when the JSON has the permanent `+1000/+1` buff line; otherwise explicit `Color` + `Trigger <Icon>` + `Auto: OnPlay`/`Cont` is used.
 - Trigger, Combo, Link, Backup, Counter, Memory/Experience/BOND/HandAction are derived from the JSON text/icons, not guessed silently.
 - Custom triggers (`Recovery`, `Focus`) have file-level `CustomTriggerIcon` / `CustomTriggerEffect` definitions and cards use `Trigger <Name>`.
@@ -256,7 +268,11 @@ Key sections: 4 timings, 5 costs, 6 conditions, 7 targets, 8 actions, 10 macros,
 - `OnReversed` and `OnOpponentReverse`/`OnReverseOpponent` are opposite perspectives.
 - `变身` is CHANGE (`Change`), not `Auto: Shift`; `SHIFT` is the clock-swap keyword.
 - `Counter` belongs to Event headers only; character backups use `Backup` / `Act_Backup`.
-- `all_cards` may contain variant IDs (`...S`/`...R`/`...SP`) and often puts a variant first; the card block ID must be the JSON top-level key/base ID unless the target card pool needs variants.
+- `all_cards` may contain variant IDs (`...S`/`...R`/`...SP`) and often puts a variant first; the card block ID must be the JSON top-level key/base ID. Exception: when the top-level key is absent from `all_cards` (e.g. key `125` with only `125S`), that remaining code is the card's real code — use it.
 - Promo/T cards (e.g. `MDE/SE45-P01`–`P03`, `GUP/W141-T01`–`T38`/`P01`) may be absent from the JSON; official tables may also contain cards absent from the JSON. Report them, don't fabricate.
 - Official reference tables may have OCR typos in names/traits (e.g. アリー/マリー, ブラウダ/プラウダ); keep the JSON/card text spelling and report the discrepancy, while still using the official table for effect mechanics.
+- A condition at the start of an ability sentence is not local to the first clause; check the whole clause range up to the period before flattening nested `If`s.
+- Do not select a macro from its name alone — near-identical names can encode different conditions/targets and will overwrite the displayed Text.
+- `RevealUpTo` reveals; it is not a synonym for “look”. Using it for 「看」 leaks the unchosen cards.
+- `Reorder` needs at least 2 targets; `Exchange` needs exactly 2; optional searches need `If HasTarget` before the follow-up action.
 - Effect text is natural language; a deterministic script cannot fully translate it. Use the guide and review complex cards.

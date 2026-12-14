@@ -56,7 +56,7 @@
 | `type` 角色卡 | `Character:` |
 | `type` 事件卡 | `Event:` |
 | `type` 高潮卡 | `Climax:` |
-| JSON 顶层键 / 基础卡号 | 卡号（`all_cards` 可能把 `...S`/`...R`/`...SP` 异画排在第一位） |
+| JSON 顶层键 / 基础卡号 | 卡号（`all_cards` 可能把 `...S`/`...R`/`...SP` 异画排在第一位）；**例外**：顶层键不在 `all_cards` 中时，用实际存在的代码（如 `125S`） |
 | `all_cards[1..]` | 可选：`Clone` 或 `Image` 生成异画/异画元数据 |
 | `name` | `Name` |
 | `color` 黄色 | `Color Y` |
@@ -96,6 +96,8 @@
 | 跨效果记住选择 | `RememberTargets` + `TargetRemembered` / `RememberedByThisCard` |
 | 标记放到自身下方 | `TargetSelf; SaveTargets; SearchLocationForTargets ...; If HasTarget { Reveal; MarkerTargetsUnderSavedTarget_FaceUp }` |
 | `思出` | `MoveCard Memory` / `Memory` 区域 |
+
+> **卡号选择**：顶层键通常就是卡号；但若 `all_cards` 中没有这个顶层键、只剩 `...S/...SP`（例如顶层 `PRS/S138-125` 的 `all_cards` 只有 `PRS/S138-125S`），说明该卡实际只有这个稀有度代码，卡块 ID 要写 `125S`。顶层键与 `all_cards` 冲突时，以 `all_cards` 里实际存在的代码为准；若目标卡池/官方卡表要求另一卡号，再按 SKILL.md 的仲裁规则处理并报告。
 
 ## 4. 高潮图标映射
 

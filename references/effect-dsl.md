@@ -770,6 +770,36 @@ If HasTarget
 }
 ```
 
+### 6.6 条件作用域：句首条件覆盖到句号
+
+一个能力以**句号**为界。句首的条件（「你的回合中」「这张卡在前列」「你的等级在3以上」等）作用于该句号前的**全部逗号子句**，不是只修饰紧挨着的那一子句。
+
+```text
+【永】你的回合中，此卡不能侧面攻击，此卡的下方有指示物的话，此卡的战斗力＋5000。
+```
+
+正确：两个子句都在 `If MyTurn` 内：
+
+```text
+Cont: GiveSelf
+{
+    If MyTurn
+    {
+        GainSpecialEffect CannotSideAttack
+        If HasMarker
+        {
+            GainPower 5000
+        }
+    }
+}
+```
+
+错误：把 ＋5000 挪到 `If MyTurn` 外，会变成常时加成。
+
+- 「A，B的话，C」通常读作：在 A 的前提下，若 B 则 C；A 是外层条件，B 是内层条件。
+- 反过来，若某个子句自带「…时」「…的场合」并且与前句并列（中间常用分号或另起一句），才按并列拆开。
+- 拿不准时先按句号/分号切句，逐句列条件，再写嵌套 `If`；不要为了“少一层”把条件拍平。
+
 ---
 
 ## 7. 目标选择
@@ -1009,7 +1039,7 @@ SaveTargets
 | `RevealExactly [区域] [N]` | 公开正好 N 张 |
 | `Reveal` | 把目标暂时移到公开区再放回原位 |
 | `RevealTargets` | 把目标逐张移到公开区并**不再放回**（用于加入手牌前） |
-| `Reorder` | 打开窗口调整目标顺序 |
+| `Reorder` | 打开窗口调整目标顺序；目标不足 2 张时先 `If Compare TargetCount 2 OrMore`（或 `SetXValue TargetCount`）保护，否则只 `View` |
 | `OpponentReorder` | 对手调整 |
 | `PutTheRestIntoTheWaitingRoom` | 把 ScryArea 剩余的所有卡送休息室 |
 | `PutTheRestInToTheWaitingRoom` | 同上（旧拼写，仍可工作） |
@@ -1300,6 +1330,8 @@ Define: MacroName(PARAM1,PARAM2)
 - 宏的 `Text` 里用 `$参数名` 引用参数，代码块里直接写参数名。
 - 不要在卡里重复定义宏；如果某个模式出现很多次，才考虑加到 CommonEffects。
 - **宏与 Text**：先看宏定义是否自带 `Text`。自带 `Text` 的宏（如高潮宏、`*GainPowerForEachOther`、`*YellowLevel0Bomb`、`*SendEarlyPlayToWaitingRoom` 等）替代整条效果时通常**不再**在卡里重复写同内容 `Text`，否则显示会重复；只有宏仅含代码不含 `Text`、或参考卡表要求保留原卡文时，才在宏后写 `Text`。`*PutCardFromWaitingRoomIntoStock(REQUIREMENT)` 这类纯代码宏后仍需 `Text`。
+- **先核对宏体语义，再决定用哪个宏**：名字相近的宏可能对应完全不同的能力。例如 `*RunInFrontOfCharacter` 是「移动到空位且正对位有对手」（081 的卡文），不是「正面有对手→移动到任意空位」（063）。条件、目标、显示文本三者都吻合才套用。
+- **宏自带 `Text` 会覆盖卡文**：套用自带 Text 的宏后不要再补原卡文；若宏的 Text 与 JSON 卡文不同（哪怕只是条件差异），说明宏选错了。
 
 ### 10.2 这两份卡表用到的宏（65 个）
 
@@ -1606,6 +1638,11 @@ RevealTargets
 MoveCard Hand
 PutTheRestIntoTheWaitingRoom
 ```
+
+- 卡文写「看」就用 `Peek`（私有查看）；`RevealUpTo` 表示把顶 N 张**公开**，只有卡文写「公开／展示」时才用。
+- `Peek` 之后选牌前加 `If HasTarget`；`RevealUpTo` 之后同理。
+- 选中的卡用 `RevealTargets` 展示后加入手牌，剩余用 `PutTheRestIntoTheWaitingRoom`。
+- 不要用 `RevealUpTo` 代替 `Peek` 来“少写一层 RevealTargets”，那会把未选的卡也暴露给对手。
 
 ### 12.8 公开顶 1，若是特征卡则强化
 
@@ -2443,6 +2480,8 @@ If HasTarget
 **等级区与休息室各选 1 张互换：** 直接用宏 `*ExchangeCardInLevelWithWaitingRoom(Any,Any)`（前参为等级区条件，后参为休息室条件）。
 
 - `Exchange` 需要当前目标正好 2 张；不要忘记在 `Exchange` 前把两边目标合并（`SaveTargets` / `AddCurrentToSavedTargets` / `LoadTargets`）。
+- 通过搜索/选择取得另一半目标时，搜索后必须加 `If HasTarget` 再 `Exchange`；否则没有合法卡时 `Exchange` 会只剩 1 个目标。
+- 这类互换通常不需要额外 `Quick`；`Quick` 会改变结算语义，文本未写就不要加。
 
 ### 12.50 区域内“所有卡都满足条件”
 
@@ -2677,6 +2716,36 @@ Discard X Any
 
 - 若后续要按抽到的张数弃牌，用 X 累计实际抽到的张数；也可用 `MultipleChoiceQuestion |0|1|2` 分支展开（官方卡表见过）。
 - “抽至多 N 张、弃相同张数”不要写死 `Discard N Any`。
+
+### 12.63 把刚送休息室的卡按喜欢的顺序放回卡组底
+
+```text
+Mill N
+SaveTargets
+If Compare CardsInDeck 2 OrMore
+{
+    TargetTop WaitingRoom N
+    IfTarget InSavedTargets
+    {
+        MoveCardToBottom Deck
+        Reorder
+    }
+}
+AddSavedToCurrentTargets
+...
+```
+
+- `Mill` / `MillUpTo` 送掉的卡会成为目标，但 `MoveCardToBottom` 后若要继续引用它们，先 `AddSavedToCurrentTargets` 恢复目标。
+- 卡文有「以喜欢的顺序」就**必须**写 `Reorder`；只写 `MoveCardToBottom` 会失去顺序选择。
+- `TargetTop WaitingRoom N` + `IfTarget InSavedTargets` 用来确保取到的就是刚送走的那几张，避免与休息室原有卡混淆。
+- 目标可能不足 2 张时，`Reorder` 前用 `If Compare TargetCount 2 OrMore` 保护。
+
+### 12.64 “选择1张”与“选择至多1张”
+
+- 卡文「选择1张」= 有合法卡时必须选 1 张：`SearchLocationForTargets <区域> 1 1 <条件>`，或用强制的 `ChooseCharacterFromTargets`。
+- 卡文「选择至多1张」= 可以选 0 张：min 写 0（`... 0 1 ...`），需要玩家选择时用 `ChooseCharacterFromTargets_Optional`。
+- 不要把「至多1张」写成 `1 1`（会强制），也不要把「1张」写成 `0 1`（会允许放弃）。
+- 选牌后若还有动作，加 `If HasTarget` 保护。
 
 ---
 
@@ -2961,6 +3030,13 @@ Auto: OnAttack
 - [ ] 使用 `PlaceOnStage`/`Marker`/`Remember`/`Cont: Memory`/`GainEffectUntil`/`ApplyEffectToPlayerUntil` 等复杂机制时已核对官方参考卡表。
 - [ ] `Quick` / `Slow` / `Instant`、`TimesPerTurn` / `UsesPerTurn` 放在对应效果之后。
 - [ ] `UntilEndOfOpponentsTurn` 放在它要修改的动作之前。
+- [ ] 句首条件（「你的回合中」「这张卡在前列」等）按句号核对过，后续逗号子句没有被错误拍平到条件外。
+- [ ] 套用的宏其主体与自带 `Text` 都与卡文一致，不是只凭宏名匹配（例如 `*RunInFrontOfCharacter` 只适合「空位且正对位有对手」的卡文）。
+- [ ] 卡文「看」用 `Peek`；「公开／展示」才用 `RevealUpTo`；选牌前有 `If HasTarget`。
+- [ ] 「选择至多1张」用 `0 1`；「选择1张」用 `1 1` 或强制 `ChooseCharacterFromTargets`。
+- [ ] `Reorder` 前确认目标 ≥2 张；`Exchange` 前确认正好 2 张且搜索后有 `If HasTarget`；文本未写时不加 `Quick`。
+- [ ] 「按喜欢的顺序放回卡组底」用了 `SaveTargets → TargetTop WaitingRoom N → MoveCardToBottom → Reorder → AddSavedToCurrentTargets`，不是只 `MoveCardToBottom`。
+- [ ] 卡块 ID：顶层键确实出现在 `all_cards` 中；若只有 `...S/...SP`（如 125S/126S/127S），用实际存在的卡号。
 - [ ] `EndCard` 后没有遗漏的 `}`。
 
 ---
@@ -3006,6 +3082,11 @@ Auto: OnAttack
 29. **位置名没有 `FrontRow` / `BackRow`。** 用 `CenterStage` / `Backstage` 及细分位置（`LeftCenterStage`、`MiddleCenterStage`、`RightCenterStage`、`LeftBackStage`、`RightBackStage`、`Opponent*`）。
 30. **`IsColor` 参数写全名**（`Red`/`Green`/`Blue`/`Yellow`）；`Compare` 的 `OrLess`/`OrLower`、`OrMore`/`OrHigher` 引擎都接受，保持参考卡表写法即可。
 31. **数据源冲突时以官方参考卡表为准并报告。** 官方文件也可能有占位符/笔误；遇到可疑差异要交叉验证，不要静默覆盖。
+32. **句首条件不是只修饰第一个子句。** 「你的回合中，A，B的话＋C」的 C 也受“你的回合中”限制；拆条件按句号核对（见 6.6）。
+33. **宏不能只看名字。** 相近宏可能对应别的卡：`*RunInFrontOfCharacter` 是“空位且正对位有对手”，不是“正面有对手→任意空位”；宏自带 `Text` 还会覆盖卡文。
+34. **`RevealUpTo` 是公开，不是“看”。** 卡文写「看」用 `Peek`；只有「公开/展示」才用 `RevealUpTo`。
+35. **`Reorder` 至少要有 2 张目标。** 不足时先判断 `TargetCount` 或直接 `View`；否则可能报错或弹出空窗口。
+36. **「1张」和「至多1张」不同。** 「至多」用 `0 1`，`1 1` 是强制选 1。
 
 ---
 
@@ -3411,7 +3492,7 @@ JSON
 | `PlaceOnStage` 任意位置 | `PlaceOnStage False True True False` | 把第一参数 `True`/`False` 语义写反（`True` = 只能空位） |
 | 攻击对手后列 | `GainSpecialEffect CanAttackBackstage` | 留空或只用注释 |
 | 助太刀角色 | `Backup N`，需要额外效果加 `Auto: OnUseThisCardsBackup`；角色不需要 `Counter` | 给角色加 `Counter` 或漏 `Backup` |
-| 主卡号/异画 | 用 JSON 顶层键/基础卡号；`all_cards` 只是异画/稀有度列表 | 直接取 `all_cards[0].id`（可能是 `...S`/`...R`） |
+| 主卡号/异画 | 顶层键出现在 `all_cards` 中时用顶层键；只有 `...S/...SP` 时用实际卡号（如 `125S`） | 直接取 `all_cards[0]` 或写一个不存在的裸编号 |
 | 无永续加成的图标高潮 | `Color B` + `Trigger Book` + `Auto: OnPlay { ... }` | 套 `*BookClimax` 多出 +1000/+1 |
 | 特定图标高潮入场/触发 | `OnClimaxPlay {.IfOther HasTrigger Book ... }` / `OnTriggerCheck { IfOther HasTrigger Door ... }` | 只判 `If Climax`/任意高潮 |
 | 按图标集中 | `Brainstorm N; TargetBrainstormed; NarrowTargets HasTrigger <Icon>; SetXValue TargetCount; Repeat X` | `PerClimax`（不过滤图标） |
@@ -3424,3 +3505,9 @@ JSON
 | 休息室全回卡组 | `Refresh`（或 `OpponentRefresh`） | 手写循环（可用但优先 `Refresh`） |
 | 抽至多 N 弃相同张数 | 累计 X 再 `Discard X Any` 或用 `MultipleChoiceQuestion` 分支 | 固定 `Discard N Any` |
 | 不同卡名标记数量 | `TargetLocation Marker; If Compare TargetsWithDifferentNames N OrMore` 或 `SetXValue TargetsWithDifferentNames` | 用总标记数代替不同名标记数 |
+| 句首条件作用域 | 「你的回合中，A，B的话＋C」→ `If MyTurn { A; If B { C } }` | 把 C 拍平到 `If MyTurn` 外 |
+| 宏语义核对 | 套用前读宏体与自带 `Text`；`*RunInFrontOfCharacter` 只用于“空位且正对位有对手” | 只按宏名匹配，套成别的卡的卡文（063 vs 081） |
+| 看 vs 公开 | 「看」= `Peek`；「公开/展示」= `RevealUpTo` | 用 `RevealUpTo` 实现“看”，把未选卡也公开 |
+| 卡组底选序 | `Mill N → SaveTargets → TargetTop WaitingRoom N → MoveCardToBottom → Reorder → AddSavedToCurrentTargets` | 只 `MoveCardToBottom`，丢失“以喜欢的顺序” |
+| 可选目标兜底 | `Peek`/`RevealUpTo` 后 `If HasTarget`；`Reorder` 判 `TargetCount≥2`；`Exchange` 判正好 2 张 | 直接 `Choose`/`Reorder`/`Exchange`，0/1 张时出错 |
+| “1张 / 至多1张” | 「至多」= `0 1`；「1张」= `1 1` 或强制 `ChooseCharacterFromTargets` | 两者混用（强制变可选、可选变强制） |
