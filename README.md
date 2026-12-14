@@ -49,6 +49,53 @@ python3 mcp_server.py
 - `lookup_syntax` / `list_guide_sections` / `get_guide_section`：查询 DSL 指南
 - `get_mapping`：读取 TCGToolWS 映射参考
 
+## 其他 Agent 使用方式
+
+本仓库不是 Qoder 专有格式：`SKILL.md` 是标准 Markdown + frontmatter，`mcp_server.py` 是标准 MCP stdio server，脚本只依赖 Python 标准库。
+
+### 支持 Agent Skills 的客户端
+
+将仓库复制或克隆到该客户端的 Skill 目录，例如 Claude Code 的：
+
+```text
+.claude/skills/ws-effect-to-code/
+```
+
+加载 `SKILL.md` 即可。`/ws-effect-to-code`、`/skills reload` 是 Qoder 的调用方式，其他客户端以各自的 Skill 机制为准。
+
+### 其他 MCP 客户端
+
+`.mcp.json` 使用了 `${workspaceFolder}`，部分 MCP 客户端不会展开这个变量；请改成绝对路径：
+
+```json
+{
+  "mcpServers": {
+    "ws-effect-to-code": {
+      "command": "python3",
+      "args": ["/absolute/path/to/ws-effect-to-code/mcp_server.py"]
+    }
+  }
+}
+```
+
+`initialize` 支持 2024-11-05 到 2026-07-28 的协议协商；传输为 stdio JSON-RPC 2.0（换行 JSON，兼容 `Content-Length` 帧）。
+
+### 普通 LLM / 无 Skill 机制的 Agent
+
+直接把以下文件作为上下文提供：
+
+- `SKILL.md`
+- `references/effect-dsl.md`
+- `references/tcgtoolws-json.md`
+
+需要预处理或校验时，再调用 `scripts/` 中的脚本。
+
+### 注意
+
+- MCP 工具只做字段归一化、查询和校验，不会自动把自然语言效果翻译成 DSL；效果翻译仍需 LLM 或人工按指南完成。
+- 仓库只带 `mde-se45` 的 6 张样例；完整的 TCGToolWS JSON 与 CyberWS 的 `CommonEffects(汉化).txt` 需本地提供。
+- 需要 Python 3.10+（脚本只用标准库）。
+
 ## 脚本
 
 ```bash
