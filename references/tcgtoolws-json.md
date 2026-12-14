@@ -70,7 +70,7 @@
 | `trigger_soul_count`（高潮） | 不直接映射；按图标决定高潮宏 |
 | `effect` | `Text` + 效果块；需要语义翻译 |
 | `【LINK】` | `Trait1 Link` + `Text` |
-| `【CX联动】` | `Combo 高潮名` + `Auto: OnSpecificClimaxPlay 高潮名`（首选；若还依赖攻击/结束时等时机则用该时机 + `If Climax 高潮名`） |
+| `【CX联动】` | `Combo 高潮名` + `Auto: OnSpecificClimaxPlay 高潮名`（首选；若还依赖攻击/结束时等时机则用该时机 + `If Climax 高潮名`）。**若能力从高潮区选择/互换指定高潮，即使卡文没写“高潮区有”，也要加 `If Climax A\|B`；`Combo` 不能替代该条件** |
 | `【反击】` | 事件卡头 `Counter`（角色不用 Counter；助太刀用 `Backup` / `Act_Backup`） |
 | `变身` / `CHANGE` | `Auto: <时机>` + `PayCost SendSelf Hand/WaitingRoom` + `SearchLocationForTargets ...` + `Change` |
 | `SHIFT` | `Auto: Shift { If Compare MyLevel N OrMore { Shift } }` 或 `*ClockShift(LEVEL,COLOR)` |
@@ -89,15 +89,26 @@
 | 卡文“同名卡最多 N 张” / “任意张数” | `DeckLimit N` / `Army` |
 | 卡文“没有 X 不能从手牌使用” | `Requirement StageContains 1 NameContains X` |
 | `助太刀N 等级M` | `Backup N` 或 `Act_Backup` + `ActivationRequirement Compare MyLevel M OrMore` |
-| `记忆` / `MEMORY` | 持续给其他卡能力用 `Cont: Memory` + `MyCard`/`IfOwner`；只在回忆区触发的 Auto/Act 用 `InMemory` 后缀 |
+| `记忆` / `MEMORY` | **先分清**：①只在回忆区触发（卡文“思出区有**此卡**”）→ `InMemory` 后缀；②“你的思出区有某卡/有卡”作为条件（能力在舞台/触发步骤发动）→ `If LocationContains Memory ...` / `Compare CardsInMemory`，**不加** `InMemory`；③持续给其他卡能力用 `Cont: Memory` + `MyCard`/`IfOwner` |
+| “伤害从卡组底处理” | `Cont: GiveSelf { GainSpecialEffect DamageFromTheBottom }`（不是自拟 `DamageFromDeckBottom`，也不要只留 Text） |
+| 移动**对手**的卡到记忆/休息室/卡组/库存 | 目的地必须带 `Opponent*`：`OpponentMemory` / `OpponentWaitingRoom` / `OpponentDeck` / `OpponentStock` / `OpponentClock`；漏写会进入你的区域 |
+| “执行2次触发判定。执行2次的话，……” | `GainEffect { Auto: OnThisTriggerCheck { GainEffect { Auto: OnThisTriggerCheck { ... } TimesPerTurn 1 Quick } TriggerCheck } TimesPerTurn 1 Quick }`；不要用 `DoubleTrigger + TimesPerTurn` 近似 |
+| “你其他全部区域的「X」获得触发标记 Y” | `Cont: GiveSelf { TargetLocation Climax; IfTarget HasTrigger Y { AddToOtherCardsTriggerIcon Y NameEquals X } }`（卡头 `ConditionalTrigger` 只给此卡自己） |
+| “你 [salvage] 的效果可以选择自己休息室的「X」” | `Cont: GiveWaitingRoom { If NameEquals X { SelectableWithTriggerIcon Door } }` |
+| “放置到此卡的位置。之后，此卡作为指示物” | `... If HasTarget { Fusion }`；自己成为标记的通用写法：`SaveTargets → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp` |
+| 高潮区 ↔ 卡组/休息室互换 | `SearchLocationForTargets → PushTargets → If LocationContains Climax 1 Not SameNameAsTarget → TargetLocation Climax → MoveCard Deck/WaitingRoom → PopTargets → PlayClimax`；不要用 `Exchange` 把卡换进高潮区 |
+| `Peek` 后的剩余卡 | `EndPeek` / `PutTheRestIntoTheWaitingRoom` / `MoveCards` / `MoveCardToBottom`；只 `MoveCard Hand` 会让其余卡留在 ScryArea |
+| `助太刀N 等级M` | `Backup N` 的库存费用取卡头 `Cost`（`Cost 0` 不付库存）；特殊费用/效果用 `Act_Backup: N` + `ActivationRequirement Compare MyLevel M OrMore` |
 | `经验` / `EXPERIENCE` | 等级区有这张卡并给效果用 `Cont: LevelGiveAllYourCards` + `InLevel`；普通“经验 N”用 `Compare Experience N OrMore` |
 | `绊` / `BOND` | `With BOND` 条件 / `Bond <卡名>` 动作 / `*BondDiscard(CARDNAME)`；不是 `HasTrait 絆` |
 | 0 费使用（弃指定卡） | `HandAction Send 1 WaitingRoom NameEquals <卡名> { TargetSelf; PlaceOnStage False True True False }` + `ActivationRequirement` |
 | 跨效果记住选择 | `RememberTargets` + `TargetRemembered` / `RememberedByThisCard` |
 | 标记放到自身下方 | `TargetSelf; SaveTargets; SearchLocationForTargets ...; If HasTarget { Reveal; MarkerTargetsUnderSavedTarget_FaceUp }` |
-| `思出` | `MoveCard Memory` / `Memory` 区域 |
+| `思出` | 自己的卡：`MoveCard Memory`；对手的卡：`MoveCard OpponentMemory` |
 
 > **卡号选择**：顶层键通常就是卡号；但若 `all_cards` 中没有这个顶层键、只剩 `...S/...SP`（例如顶层 `PRS/S138-125` 的 `all_cards` 只有 `PRS/S138-125S`），说明该卡实际只有这个稀有度代码，卡块 ID 要写 `125S`。顶层键与 `all_cards` 冲突时，以 `all_cards` 里实际存在的代码为准；若目标卡池/官方卡表要求另一卡号，再按 SKILL.md 的仲裁规则处理并报告。
+>
+> **未列命令的处理**：官方参考卡表可能使用指南未收录的命令（如 `DamageFromTheBottom`、`Fusion`、`TriggerCheck`、`SelectableWithTriggerIcon`、`AddToOtherCardsTriggerIcon`、`AddSelfToTargets`、`RemoveCurrentFromSavedTargets`、`BottomOfOpponentDeck`）。遇到时以官方参考卡表为准并补进 `references/effect-dsl.md`；**不要**臆造命令名、也不要因为“指南里没有”就把效果删成只剩 Text。卡文语义以 JSON 为准，命令写法以可运行的官方/参考卡表为准。
 
 ## 4. 高潮图标映射
 
@@ -149,7 +160,14 @@ JSON 的 `<img src="/effect-icons/X.webp">`：
   -> 按模板/宏翻译效果
   -> 生成 CardData 块
   -> validate_carddata.py 校验
-  -> 与现有 CardData 对照
+  -> 语义自查（校验脚本已覆盖下列警告，仍须人工确认）：
+       · “记忆”是条件还是“思出区有此卡”
+       · 移动对手卡的目的地是否带 Opponent*
+       · UntilEndOfOpponentsTurn 是否紧邻被修改的动作
+       · 双触发追加效果是否用 TriggerCheck 嵌套
+       · ConditionalTrigger 是否只用于本卡（给其他卡用 AddToOtherCardsTriggerIcon）
+       · 指南未列的命令是否查了官方参考卡表（不要删效果/臆造命令）
+  -> 与现有 CardData 对照（JSON 定效果语义，参考表补命令写法）
 ```
 
 ## 7. 已知差异（mde-se45）

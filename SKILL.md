@@ -39,8 +39,7 @@ Turn TCGToolWS card JSON (or raw Chinese card text) into valid CyberWS `CardData
 
 5. **Cross-check**
    - If an existing CyberWS `CardData.txt` exists, compare name, trigger, cost, power, soul, and effect intent.
-   - **Arbitration rule:** when JSON and an official CyberWS card table conflict (name, power, count, text), prefer the official card table for the target ID, keep using JSON for cards absent from it, and explicitly report every conflict. Official tables are not perfect either (placeholders/typos exist), so cross-check suspicious values instead of silently copying either side.
-   - TCGToolWS names can be newer/more accurate than old CardData; confirm before overwriting.
+   - **Arbitration rule:** effect semantics and card text come from the JSON (原始效果描述以 JSON 为准). Use the official CyberWS card table to supply working command names/mechanics that the bundled guide may not list (e.g. `Fusion`, `TriggerCheck`, `SelectableWithTriggerIcon`, `DamageFromTheBottom`). If the two conflict on **card header data** (name, power, soul, count, card ID), report every conflict explicitly and follow the target card table's values when the task requires game-identical data; never silently copy either side, and never discard a JSON-described effect just because the guide lacks a command.
 
 ## Input: TCGToolWS JSON
 
@@ -74,7 +73,7 @@ Mapping rules:
 | `effect` `<br>` | split into clauses |
 | `<img src="/effect-icons/X.webp">` | icon mapping below |
 | `【LINK】` | `Trait1 Link` + `Text` |
-| `【CX联动】` | `Combo <climax name>` (multiple names: `Combo A\|B`) + `Auto: OnSpecificClimaxPlay <climax name>` (preferred); if the ability also triggers on 攻击时/结束时/战斗对手倒置时, use that timing + `If Climax <name>`; if the text only discards a named climax from hand as cost, use the actual timing + cost instead of forcing `If Climax` |
+| `【CX联动】` | `Combo <climax name>` (multiple names: `Combo A\|B`) + `Auto: OnSpecificClimaxPlay <climax name>` (preferred); if the ability also triggers on 攻击时/结束时/战斗对手倒置时, use that timing + `If Climax <name>`; **if the ability selects/swaps a named climax from the climax zone but the text does not literally say 高潮区有, still add `If Climax A\|B` as the combo guard**; if the text only discards a named climax from hand as cost, use the actual timing + cost instead of forcing `If Climax` |
 | `【反击】` | `Counter` on event (character backup uses `Backup N` / `Act_Backup`, never `Counter`) |
 | `变身` / `CHANGE` | `Auto: <timing>` + `PayCost SendSelf Hand/WaitingRoom` + `SearchLocationForTargets ...` + `Change` |
 | `SHIFT` | `Auto: Shift { If Compare MyLevel N OrMore { Shift } }` or `*ClockShift(LEVEL,COLOR)` (different from 变身/CHANGE) |
@@ -89,7 +88,13 @@ Mapping rules:
 | 此卡可以攻击对手后列角色 | `GainSpecialEffect CanAttackBackstage` |
 | 特殊费用助太刀 | `Backup N` + `Auto: OnUseThisCardsBackup` + `Quick`/`ActivationRequirement` (or full `Act_Backup`) |
 | `助太刀N 等级M` | `Backup N` or `Act_Backup` + `ActivationRequirement` |
-| `记忆` | `Cont: Memory` (cont) / `InMemory` suffix (auto/act) — not the same |
+| `记忆` | three cases: “思出区有**此卡**” → `InMemory` suffix; “your memory has X/cards” as a condition → `LocationContains Memory`/`CardsInMemory` (no suffix); “while this card is in memory grant others” → `Cont: Memory` |
+| 伤害从卡组底处理 | `Cont: GiveSelf { GainSpecialEffect DamageFromTheBottom }` |
+| 对手的卡移动 | destination carries `Opponent*` (`OpponentMemory`/`OpponentWaitingRoom`/`OpponentDeck`/`BottomOfOpponentDeck`) |
+| 其他卡获得触发图标 | `Cont: GiveSelf { TargetLocation Climax; IfTarget HasTrigger <Icon> { AddToOtherCardsTriggerIcon <Icon> NameEquals <card> } }` |
+| 扩展触发图标可选范围 | `Cont: GiveWaitingRoom { If NameEquals <card> { SelectableWithTriggerIcon Door } }` |
+| 融合 / 此卡作为指示物 | `Fusion`（放置到原位置 + 此卡作为指示物）；通用自身作标记用 `SaveTargets → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp` |
+| “执行2次触发判定，执行2次的话……” | nested `OnThisTriggerCheck` + `TriggerCheck`（§12.65），不是 `DoubleTrigger + TimesPerTurn` |
 | `经验` | `Compare Experience N ...` or `Cont: LevelGiveAllYourCards` + `InLevel` for an experience card |
 | `绊` | `With BOND` condition / `Bond <name>` action — BOND is a marker, not a trait |
 | 0 费手牌使用（弃指定卡） | `HandAction Send 1 WaitingRoom NameEquals <卡名> { TargetSelf; PlaceOnStage ... }` + `ActivationRequirement` |
@@ -135,13 +140,18 @@ Climax icons:
 - `Requirement` before an effect; `ActivationRequirement`, `InMemory`, `Alarm`, `InLevel`, `Quick`, `Slow`, `TimesPerTurn` after it.
 - `Army` = unlimited copies of the same name, not a combat keyword.
 - `PlaceOnStage [EmptySlot] [AllowCenter] [AllowBackstage] [Rested]`.
-- `Act_Backup: N` — N is the stock cost; power is in `GainPower`.
+- `Act_Backup: N` — N is the stock cost; power is in `GainPower`. The `Backup N` header uses the card's own `Cost` as stock cost (`Cost 0` backups pay 0 stock).
+- Moving an **opponent-owned** card: the destination must carry `Opponent*` (`OpponentMemory`, `OpponentWaitingRoom`, `OpponentDeck`, `OpponentStock`, `OpponentClock`, `BottomOfOpponentDeck`). `MoveCard Memory` on an opponent's card puts it into *your* memory.
+- `MoveToOpenPositionWithOpponent` takes **no arguments**; `MoveToOpenPosition` takes `[AllowCenter] [AllowBackstage]`.
+- `UntilEndOfOpponentsTurn` must be immediately followed by the modification it extends; do not insert `TargetSelf`/`TargetLocation`/`Choose...` between them.
 - Location granularity: `Stage`, `CenterStage`, `MiddleCenterStage`, `LeftCenterStage`, `RightCenterStage`, `Backstage`, `LeftBackStage`, `RightBackStage`, and `Opponent*` prefixes; `Marker`, `Level`, `Memory`, `Clock`, `Stock`, `ScryArea` are valid locations too.
+- Official commands beyond the bundled macro list (use them instead of deleting an effect): `DamageFromTheBottom`, `Fusion`, `TriggerCheck`, `SelectableWithTriggerIcon`, `AddToOtherCardsTriggerIcon`, `AddSelfToTargets`, `RemoveCurrentFromSavedTargets`, `BottomOfOpponentDeck`, `MoveCard BottomOfDeck/BottomOfStock`, `GainEffectUntil`, `ScheduleEffect`/`TriggerCustomEvent`, `View`.
 
 ## High-risk patterns to verify (from real conversions)
 
 - **Battle opponent reversed:** `OnReverseOpponent` / `OnOpponentReverse` (= this card's battle opponent becomes reversed). `OnReversed` = **this card** becomes reversed. Do not mix them.
-- **CX combo:** header `Combo <name>` + `Auto: OnSpecificClimaxPlay <name>` (preferred); if the same ability also depends on attack/end-of-attack/opponent-reverse timing, use `Auto: OnAttack` / `OnEndOfAttack` / `OnReverseOpponent` + `If Climax <name>`. `Auto: OnClimaxPlay` + `If Climax <name>` also exists.
+- **CX combo:** header `Combo <name>` + `Auto: OnSpecificClimaxPlay <name>` (preferred); if the same ability also depends on attack/end-of-attack/opponent-reverse timing, use `Auto: OnAttack` / `OnEndOfAttack` / `OnReverseOpponent` + `If Climax <name>`. `Auto: OnClimaxPlay` + `If Climax <name>` also exists. If the ability picks/swaps a named climax in the climax zone, add `If Climax A\|B` even when the text omits 高潮区有; `Combo` is display metadata and does not replace the guard.
+- **Climax-zone swap:** never use `Exchange` to pull a card from deck/waiting room into the climax zone. Move the existing climax out with `TargetLocation Climax; MoveCard Deck/WaitingRoom`, then restore the searched card with `PushTargets/PopTargets` and place it with `PlayClimax` — the only effect-based climax placement (`§12.71`).
 - **Attack-count cap:** `TargetLocation Stage; GainEffect { Cont: GiveAll { If Compare AttacksThisTurn 3 OrMore { GainSpecialEffect CannotAttack } } }` (after placing, if “cannot attack 4th time”).
 - **Level-gated gained Act/Auto:** `Cont: GiveSelf { If Compare MyLevel 2 OrMore { GainEffect { Act: ... } } }`, not `ActivationRequirement Compare MyLevel ...` on the card's own Act (that changes usable window instead of granting ability).
 - **Specific trigger icon check:** `Auto: OnTriggerCheck { IfOther IsClimax && HasTrigger Gate { ... } }`; `OnTriggerCheckClimax` is only “trigger check reveals any climax”.
@@ -150,12 +160,19 @@ Climax icons:
 - **Put selected card on this card's old position:** either `SearchLocationForTargets ...; If HasTarget { Change }` (CHANGE-style) or `TargetSelf; RememberSlot; ...; PlaceOnRememberedSlot` (does not trigger Change; use when text says just “original position” and source left).
 - **Recovery icon:** `Trigger Recovery` + top-of-file `CustomTriggerIcon Recovery` / `CustomTriggerEffect Recovery { ... }`; not `*DoorClimax`.
 - **Marker under self:** canonical pattern `TargetSelf; SaveTargets; SearchLocationForTargets WaitingRoom 0 1 NameEquals <name>; If HasTarget { Reveal; MarkerTargetsUnderSavedTarget_FaceUp }`.
-- **Memory:** `InMemory` suffix is only for Auto/Act triggered in memory. "While this card is in memory, grant effects" uses `Cont: Memory { If MyCard && ... { GainEffect { ... } } }`. "This card in memory itself gets..." uses `Cont: GiveSelfInMemory` / `Cont: GiveSelfEverywhere`.
+- **Memory:** `InMemory` suffix is only for Auto/Act triggered in memory (“思出区有此卡”). "While this card is in memory, grant effects" uses `Cont: Memory { If MyCard && ... { GainEffect { ... } } }`. "This card in memory itself gets..." uses `Cont: GiveSelfInMemory` / `Cont: GiveSelfEverywhere`. “Your memory has X” as a condition uses `If LocationContains Memory N ...` / `Compare CardsInMemory` **without** `InMemory`.
 - **Experience card:** `Cont: LevelGiveAllYourCards { ... }` + `InLevel` suffix.
 - **Bond:** `With BOND` / `Bond <name>`; never `HasTrait 絆`.
 - **Remember across effects:** `RememberTargets` → `TargetRemembered` / `RememberedByThisCard`, not `SaveTargets`.
 - **HandAction:** `HandAction Send 1 WaitingRoom NameEquals <card> { TargetSelf; PlaceOnStage ... }` + `ActivationRequirement`, not `GainEffect`.
-- **Double trigger:** `GainSpecialEffect DoubleTrigger`, plus `GainEffect { Auto: OnThisTriggerCheck { ... } TimesPerTurn 1 Quick }` when the text adds a trigger-check effect.
+- **Double trigger with follow-up:** plain “执行 2 次触发判定” = `GainSpecialEffect DoubleTrigger`. “执行 2 次的话，……” must use the nested `TriggerCheck` pattern: `GainEffect { Auto: OnThisTriggerCheck { GainEffect { Auto: OnThisTriggerCheck { ... } TimesPerTurn 1 Quick } TriggerCheck } TimesPerTurn 1 Quick }`. Do **not** use `DoubleTrigger + OnThisTriggerCheck + TimesPerTurn` — `TimesPerTurn` is per turn, so the follow-up fires only on the turn's first attack instead of after the second check (`references/effect-dsl.md` §12.65).
+- **“记忆” vs `InMemory`:** “记忆” can be a condition (“your memory has X/cards”) or the zone keyword (“this card is in memory”). Only “思出区有**此卡**” gets the `InMemory` suffix; “your memory has 「X」/has cards” while the ability triggers from the stage uses `If LocationContains Memory N ...`/`Compare CardsInMemory` **without** `InMemory` (`§9.1`).
+- **Opponent-owned destinations:** any `MoveCard`/`MoveCardToBottom` moving an opponent's card needs `OpponentMemory`/`OpponentWaitingRoom`/`OpponentDeck`/`OpponentStock`/`OpponentClock`/`BottomOfOpponentDeck`; plain `Memory`/`WaitingRoom`/`Deck` sends it to your zone.
+- **Grant trigger icon to other cards:** `Cont: GiveSelf { TargetLocation Climax; IfTarget HasTrigger Choice { AddToOtherCardsTriggerIcon Choice NameEquals <card> } }`; the card-header `ConditionalTrigger` only gives the icon to this card itself (`§12.66`).
+- **Extend a trigger icon's selectable range:** `Cont: GiveWaitingRoom { If NameEquals <card> { SelectableWithTriggerIcon Door } }` for “your [salvage] effect can choose 「X」” (`§12.67`).
+- **Damage from the bottom of the deck:** `Cont: GiveSelf { GainSpecialEffect DamageFromTheBottom }`; the official flag is `DamageFromTheBottom`, not a self-invented name, and not Text-only (`§12.68`).
+- **Fusion / old card becomes a marker:** “place the chosen card at this card's position, then this card face-up under it as a marker” uses `Fusion`; for a generic self-as-marker use `SaveTargets → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp` (`§12.69`).
+- **Preserve every qualifier:** “其他《A》或《B》的角色被正面攻击时”/“《A》或《B》的角色攻击时” must add `IfTarget`/`IfOther HasTrait A\|B`; “高潮区的「X」” costs need `If Climax X` (or `Combo` + guard); “选择1张” is mandatory (`1 1`). Simplifying into `TargetOther`/`OnOtherAttacks`/`SendClimax` must not drop these filters (`§12.64`).
 - **Temporary ability for the turn placed:** official tables often write `Auto: OnPlay { GainEffect { Auto: OnAttack { ... } } }` (or `If PlayedThisTurn` inside `Auto: OnAttack`) rather than adding a separate `Cont`.
 - **In-hand restriction / DeckLimit:** `DeckLimit N` appears in card header when text says “同名卡最多 N 张”; `Requirement StageContains 1 ...` encodes positive “you must have X to play this” from “没有 X 的话不能从手牌使用”.
 - **Cost words:** “休息室 2 张角色卡返回卡组” fee = `PayCost SendFromWaitingRoom 2 Deck IsCharacter` (not `ShuffleFromWaitingRoom`); “直到对手回合结束” = `UntilEndOfOpponentsTurn` before the action; “这个回合中” gained abilities via `GainEffect` last until end of turn.
@@ -224,7 +241,7 @@ Restart the MCP client/session after adding it.
 ## Scripts
 
 - `scripts/prepare_tcgtoolws.py` — deterministic JSON normalization; outputs JSON or Markdown worksheet. Does not translate effects.
-- `scripts/validate_carddata.py` — heuristic validator; checks blocks, braces, names/colors, timings, deprecated commands, macro existence/arg count.
+- `scripts/validate_carddata.py` — heuristic validator; checks blocks, braces, names/colors, timings, deprecated commands, macro existence/arg count, plus semantic lints for opponent-zone destinations, `UntilEndOfOpponentsTurn` adjacency, `ConditionalTrigger` placement, unknown `GainSpecialEffect` flags, `DoubleTrigger + TimesPerTurn` misuse, `InMemory` vs “记忆” condition, and `MoveToOpenPositionWithOpponent` arguments.
 
 ## References
 
@@ -245,7 +262,7 @@ Key sections: 4 timings, 5 costs, 6 conditions, 7 targets, 8 actions, 10 macros,
 
 ## Definition of done
 
-- `validate_carddata.py` reports 0 errors.
+- `validate_carddata.py` reports 0 errors; review the semantic warnings (opponent zones, `UntilEndOfOpponentsTurn` adjacency, `InMemory`, double trigger, `ConditionalTrigger`) instead of ignoring them.
 - Every effect has its `Text` directly after it, unless a macro already embeds its own `Text` (then do not duplicate; follow the reference card table).
 - No deprecated `ChooseCharacter`/`ChooseCharacters`/`ChooseCard`/`IfThatCard` in hand-written code (legacy official macros may contain them).
 - Card block IDs use the JSON top-level key/base ID, never an `all_cards[0]` variant ID such as `...S`/`...R`. If the top-level key itself is absent from `all_cards` (only S/SP variants exist, e.g. 125S/126S/127S), use the code that actually exists.
@@ -254,6 +271,16 @@ Key sections: 4 timings, 5 costs, 6 conditions, 7 targets, 8 actions, 10 macros,
 - “Look at top N” uses `Peek`; `RevealUpTo` only when the text says 公开/展示.
 - Optional targets (`Peek`/`RevealUpTo`/search) have `If HasTarget`; `Reorder` has ≥2 targets; `Exchange` has exactly 2.
 - Icon climax macros (`*BookClimax` etc.) are used only when the JSON has the permanent `+1000/+1` buff line; otherwise explicit `Color` + `Trigger <Icon>` + `Auto: OnPlay`/`Cont` is used.
+- “记忆” is classified per §9.1: `InMemory` only for “思出区有此卡”; memory-as-condition abilities have no `InMemory`.
+- Cards that move opponent-owned cards use `Opponent*` destinations; `MoveCard Memory`/`WaitingRoom`/`Deck` never targets an opponent's card.
+- `UntilEndOfOpponentsTurn` is directly adjacent to the modification it extends (no `TargetSelf`/target commands in between).
+- Double-trigger follow-ups use the `TriggerCheck` nesting of §12.65, not `DoubleTrigger + TimesPerTurn`.
+- No effect is left as Text-only merely because the bundled guide lacks a command; the official/reference card table is checked first (`DamageFromTheBottom`, `Fusion`, `TriggerCheck`, `SelectableWithTriggerIcon`, `AddToOtherCardsTriggerIcon`, `AddSelfToTargets`, `BottomOfOpponentDeck`).
+- Every qualifier in the card text survives simplification: trait/name filters for `TargetOther`/`IfOther`, `If Climax X` for named-climax costs, mandatory “选择1张” as `1 1`.
+- A climax swap into/out of the climax zone uses `MoveCard` out + `PlayClimax`, never `Exchange`.
+- CX联动 abilities that select/swap a named climax carry an `If Climax A|B` guard even when the text omits “高潮区有”.
+- Every `Peek` resolves its remaining ScryArea cards (`EndPeek`/`PutTheRestIntoTheWaitingRoom`/`MoveCards`/`MoveCardToBottom`).
+- When the reference table conflicts with JSON on effect semantics, JSON wins; header-data conflicts are reported explicitly.
 - Trigger, Combo, Link, Backup, Counter, Memory/Experience/BOND/HandAction are derived from the JSON text/icons, not guessed silently.
 - Custom triggers (`Recovery`, `Focus`) have file-level `CustomTriggerIcon` / `CustomTriggerEffect` definitions and cards use `Trigger <Name>`.
 - Complex cards (`Repeat`, `SaveTargets`, `RememberTargets`, `RememberSlot`, `ScheduleEffect`, `MultipleChoiceQuestion`, `GainEffect`, `HandAction`, `Cont: Memory`, `Cont: LevelGiveAllYourCards`) are manually reviewed.
@@ -276,3 +303,13 @@ Key sections: 4 timings, 5 costs, 6 conditions, 7 targets, 8 actions, 10 macros,
 - `RevealUpTo` reveals; it is not a synonym for “look”. Using it for 「看」 leaks the unchosen cards.
 - `Reorder` needs at least 2 targets; `Exchange` needs exactly 2; optional searches need `If HasTarget` before the follow-up action.
 - Effect text is natural language; a deterministic script cannot fully translate it. Use the guide and review complex cards.
+- “记忆” is not automatically `InMemory`; check whether the text says “思出区有**此卡**” or just “思出区有某卡/有卡”.
+- Moving an opponent's card with `MoveCard Memory`/`WaitingRoom`/`Deck` puts it in **your** zone; add the `Opponent*` prefix.
+- `UntilEndOfOpponentsTurn` only extends the immediately following modification; inserting `TargetSelf`/`TargetLocation` silently reduces it to “end of turn”.
+- An unknown command is not proof that the effect is unimplementable — check the official/reference card table before deleting an effect or inventing a flag name.
+- `ConditionalTrigger` is a card-header field for this card only; granting an icon to other cards uses `AddToOtherCardsTriggerIcon`.
+- `DoubleTrigger + TimesPerTurn` is per-turn, not per attack; “执行 2 次的话” needs the `TriggerCheck` nesting.
+- `Backup N` stock cost comes from the card's `Cost`; a `Cost 0` card's backup costs 0 stock.
+- `Exchange` must not be used to move a card into the climax zone; use `MoveCard` out + `PlayClimax`.
+- CX联动 abilities that select/swap a named climax need an `If Climax A|B` guard even if the text does not say “高潮区有”; `Combo` alone does not enforce it.
+- After `Peek`, resolve the remaining ScryArea cards with `EndPeek`, `PutTheRestIntoTheWaitingRoom`, or `MoveCards`/`MoveCardToBottom`; a single `MoveCard Hand` leaves the rest stranded.

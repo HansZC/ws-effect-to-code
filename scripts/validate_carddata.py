@@ -13,6 +13,10 @@ Checks:
   - deprecated commands (warning)
   - If/Else followed by a block (warning)
   - macro existence and argument count when --common-effects is supplied
+  - semantic lints (warning): opponent-zone destinations, UntilEndOfOpponentsTurn
+    adjacency, ConditionalTrigger placement, unknown GainSpecialEffect flags,
+    double-trigger + TimesPerTurn misuse, InMemory vs 记忆 condition, and
+    MoveToOpenPositionWithOpponent argument misuse
 
 This is a heuristic checker, not a full parser. Exit code 1 means errors.
 """
@@ -22,6 +26,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from collections import deque
 from pathlib import Path
 
 KNOWN_TIMINGS = {
@@ -112,6 +117,53 @@ TRIGGER_ICONS = {
     "Shot", "Standby", "Choice",
 }
 
+KNOWN_SPECIAL_EFFECTS = {
+    "CannotSideAttack", "CannotFrontalAttack", "CannotAttack",
+    "CannotAttackHigherLevel", "CannotStand", "CannotMove",
+    "CannotReturnToHand", "CannotGoToMemory", "CannotBeChosen",
+    "CannotUseEvents", "CannotUseBackup", "CannotUseEncore",
+    "NoBackupInBattle", "NoBackupOnAttack", "NoEventsOnAttack",
+    "CannotBeReversed", "CannotBeReversedByCost0", "FreeSideAttack",
+    "IgnoreColorRequirement", "ReceiveNoDamageFromAutoEffects",
+    "DoubleTrigger", "GreatPerformance", "CannotEncoreThis",
+    "CanAttackBackstage", "CanAttackBackstageWhere",
+    "DamageFromTheBottom",
+}
+SPECIAL_EFFECT_WITH_ARG = {"CanAttackBackstageWhere"}
+
+OWN_ZONE_DESTINATIONS = {"Memory", "WaitingRoom", "Deck", "Stock", "Hand", "Clock"}
+
+DURATION_MODIFIERS = {
+    "GainPower", "LosePower", "GainSoul", "LoseSoul", "GainLevel", "LoseLevel",
+    "GainEffect", "GainSpecialEffect", "DontStand", "IncreaseMaxHandSize",
+    "ChangeCost", "ReduceAllAbilityCost",
+}
+
+INMEMORY_ZONE_PHRASES = (
+    "思出区有此卡", "这张卡在思出区", "此卡在思出区",
+    "思出区有这张卡", "回忆区有此卡", "回忆区有这张卡",
+)
+
+OPPONENT_TARGET_RE = re.compile(
+    r"^(?:TargetBattleOpponent|TargetFacing|TargetLocation Opponent|"
+    r"TargetTop Opponent|TargetBottom Opponent|TargetNthCardFromTop Opponent|"
+    r"OpponentSearch)"
+)
+OWN_TARGET_RE = re.compile(
+    r"^(?:TargetSelf|TargetOther|TargetLocation |TargetTop |TargetBottom |"
+    r"TargetNthCardFromTop |SearchLocationForTargets |SearchDeck|SearchWaitingRoom)"
+)
+
+
+def target_origin(recent):
+    """Return 'opp' or 'own' for the nearest target-setting line in recent history."""
+    for line in reversed(recent):
+        if OPPONENT_TARGET_RE.match(line):
+            return "opp"
+        if OWN_TARGET_RE.match(line):
+            return "own"
+    return None
+
 
 def strip_comment(line: str) -> str:
     # Only treat // as comment when not inside quotes; simple heuristic.
@@ -178,6 +230,7 @@ def main():
     block = None
     brace = 0
     cards = 0
+    recent = deque(maxlen=12)
     custom_icons = set()
     custom_depth = 0
     custom_active = False
@@ -221,9 +274,16 @@ def main():
                 if brace != 0:
                     report("error", idx, f"unbalanced braces in {block['id']}: {brace}")
             block = {"id": m.group(2), "type": m.group(1), "name": None, "color": None,
-                     "brace": 0, "has_end": False}
+                     "brace": 0, "has_end": False, "texts": [], "inmemory": False,
+                     "double": False, "times": False, "triggercheck": False,
+                     "peek": False, "endpeek": False, "putrest": False,
+                     "movecards": False, "movebottom": False, "exchange": False,
+                     "targetclimax": False, "playclimax": False, "ifclimax": False,
+                     "onspecific": False, "onclimax": False, "ontrigger": False,
+                     "hastrigger": False}
             brace = 0
             cards += 1
+            recent.clear()
             continue
 
         if block is None:
@@ -241,6 +301,32 @@ def main():
                 report("error", idx, f"{block['id']} has invalid Color {block['color']}")
             if block["name"] and ("_" in block["name"] or "|" in block["name"]):
                 report("warning", idx, f"{block['id']} name contains _ or |: {block['name']}")
+            if block["double"] and block["times"] and not block["triggercheck"]:
+                report("warning", idx,
+                       f"{block['id']}: DoubleTrigger + TimesPerTurn without TriggerCheck; "
+                       "use nested OnThisTriggerCheck + TriggerCheck for '执行2次的话'")
+            if block["inmemory"] and any("记忆" in t for t in block["texts"]):
+                joined = "\n".join(block["texts"])
+                if not any(p in joined for p in INMEMORY_ZONE_PHRASES):
+                    report("warning", idx,
+                           f"{block['id']}: InMemory with '记忆' text but no '思出区有此卡' phrase; "
+                           "'your memory has X' is a condition, not InMemory")
+            if block["targetclimax"] and block["exchange"] and not block["playclimax"]:
+                report("warning", idx,
+                       f"{block['id']}: pulling a card into the climax zone via Exchange; "
+                       "move the climax out with MoveCard then use PlayClimax (the only effect placement)")
+            joined_text = "\n".join(block["texts"])
+            if ("【CX联动】" in joined_text and "高潮区" in joined_text
+                    and not (block["ifclimax"] or block["onspecific"] or block["onclimax"]
+                             or block["ontrigger"] or block["hastrigger"])):
+                report("warning", idx,
+                       f"{block['id']}: CX联动 ability mentions 高潮区 but has no If Climax / "
+                       "OnSpecificClimaxPlay / OnClimaxPlay+HasTrigger guard")
+            if block["peek"] and not (block["endpeek"] or block["putrest"]
+                                      or block["movecards"] or block["movebottom"]):
+                report("warning", idx,
+                       f"{block['id']}: Peek leaves cards in ScryArea; add EndPeek, "
+                       "PutTheRestIntoTheWaitingRoom, or MoveCards/MoveCardToBottom")
             block = None
             brace = 0
             continue
@@ -258,6 +344,83 @@ def main():
             block["name"] = line[5:].strip()
         elif line.startswith("Color "):
             block["color"] = line[6:].strip()
+
+        if line.startswith("Text "):
+            block["texts"].append(line[5:].strip())
+        if line.startswith("InMemory"):
+            block["inmemory"] = True
+        if line.startswith("TriggerCheck"):
+            block["triggercheck"] = True
+        if line.startswith("TimesPerTurn"):
+            block["times"] = True
+        if re.match(r"Peek(Top|Bottom)?\b", line):
+            block["peek"] = True
+        if line.startswith("EndPeek"):
+            block["endpeek"] = True
+        if line.startswith("PutTheRestIntoTheWaitingRoom"):
+            block["putrest"] = True
+        if line.startswith("MoveCards"):
+            block["movecards"] = True
+        if line.startswith("MoveCardToBottom"):
+            block["movebottom"] = True
+        if line.startswith("Exchange"):
+            block["exchange"] = True
+        if line.startswith("TargetLocation Climax"):
+            block["targetclimax"] = True
+        if line.startswith("PlayClimax"):
+            block["playclimax"] = True
+        if re.match(r"If\b.*\bClimax\b", line):
+            block["ifclimax"] = True
+        if line.startswith("OnSpecificClimaxPlay") or "Auto: OnSpecificClimaxPlay" in line:
+            block["onspecific"] = True
+        if "Auto: OnClimaxPlay" in line:
+            block["onclimax"] = True
+        if "Auto: OnTriggerCheck" in line:
+            block["ontrigger"] = True
+        if "HasTrigger" in line:
+            block["hastrigger"] = True
+
+        m = re.match(r"GainSpecialEffect\s+(\S+)", line)
+        if m:
+            eff = m.group(1)
+            if eff == "DoubleTrigger":
+                block["double"] = True
+            if eff not in KNOWN_SPECIAL_EFFECTS:
+                report("warning", idx,
+                       f"unknown GainSpecialEffect flag: {eff} "
+                       "(check the official/reference card table; e.g. DamageFromTheBottom)")
+
+        if line.startswith("ConditionalTrigger") and brace > 0:
+            report("warning", idx,
+                   "ConditionalTrigger is a card-header field; to grant a trigger icon "
+                   "to other cards use AddToOtherCardsTriggerIcon")
+
+        if re.match(r"MoveToOpenPositionWithOpponent\s+\S", line):
+            report("warning", idx,
+                   "MoveToOpenPositionWithOpponent takes no arguments; remove the extra values")
+
+        if line.startswith("UntilEndOfOpponentsTurn"):
+            nxt = ""
+            for j in range(idx, min(idx + 6, len(lines))):
+                candidate = strip_comment(lines[j]).strip()
+                if not candidate or candidate in ("{", "}"):
+                    continue
+                nxt = candidate
+                break
+            first = nxt.split()[0] if nxt else ""
+            if first and first not in DURATION_MODIFIERS:
+                report("warning", idx,
+                       f"UntilEndOfOpponentsTurn is not immediately followed by a duration "
+                       f"modification (found {first}); the 'until opponent's turn end' binding breaks")
+
+        m = re.match(r"^(MoveCard|MoveCards|MoveCardToBottom)\s+(\S+)", line)
+        if m:
+            dest = m.group(2)
+            if (dest in OWN_ZONE_DESTINATIONS or dest in ("BottomOfDeck", "BottomOfStock")) \
+                    and target_origin(recent) == "opp":
+                report("warning", idx,
+                       f"{m.group(1)} {dest} moves an opponent-owned card into your zone; "
+                       f"use Opponent{dest} (e.g. OpponentMemory/OpponentWaitingRoom/OpponentDeck)")
 
         m = re.match(r"Auto:\s*(.+)$", line)
         if m:
@@ -309,6 +472,8 @@ def main():
                 got = len(split_macro_args(m.group(2) or "")) if m.group(2) is not None else 0
                 if expected != got:
                     report("warning", idx, f"macro *{name} expects {expected} args, got {got}")
+
+        recent.append(line)
 
     if block is not None:
         report("error", len(lines), f"missing EndCard for {block['id']}")
