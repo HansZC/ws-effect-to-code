@@ -181,14 +181,35 @@ def strip_comment(line: str) -> str:
     return "".join(out)
 
 
+TIMING_LABELS = ("Auto:", "Act:", "Cont:", "Effect:", "Act_Backup:", "HandAction")
+
+
 def parse_macros(path: Path):
     macros = {}
+    timingless = set()
+    cur = None
+    depth = 0
+    timed = False
     for line in path.read_text(encoding="utf-8-sig", errors="ignore").splitlines():
         m = re.match(r"\s*Define:\s*([A-Za-z0-9_]+)(?:\(([^)]*)\))?", line)
         if m:
+            if cur is not None and not timed:
+                timingless.add(cur)
             params = [p.strip() for p in (m.group(2) or "").split(",") if p.strip()]
-            macros[m.group(1)] = len(params)
-    return macros
+            cur = m.group(1)
+            macros[cur] = len(params)
+            depth = 0
+            timed = False
+            continue
+        if cur is None:
+            continue
+        stripped = strip_comment(line).strip()
+        if depth == 0 and stripped.startswith(TIMING_LABELS):
+            timed = True
+        depth = max(0, depth + line.count("{") - line.count("}"))
+    if cur is not None and not timed:
+        timingless.add(cur)
+    return macros, timingless
 
 
 def split_macro_args(raw: str):
@@ -224,7 +245,7 @@ def main():
 
     path = Path(args.file)
     lines = path.read_text(encoding="utf-8-sig", errors="ignore").splitlines()
-    macros = parse_macros(Path(args.common_effects)) if args.common_effects else None
+    macros, timingless = parse_macros(Path(args.common_effects)) if args.common_effects else (None, set())
 
     errors, warnings, infos = [], [], []
     block = None
@@ -433,6 +454,19 @@ def main():
                     kind = "error" if args.strict_timings else "warning"
                     report(kind, idx, f"unknown Auto timing: {timing}")
 
+        if re.match(r"Choose\w*FromTargets\b", line):
+            nxt = ""
+            for j in range(idx, len(lines)):
+                candidate = strip_comment(lines[j]).strip()
+                if not candidate or candidate.split()[0] in ("Text", "TimesPerTurn", "Quick", "Slow"):
+                    continue
+                nxt = candidate
+                break
+            if nxt.startswith("}"):
+                report("warning", idx,
+                       "Choose...FromTargets is the last statement in its block: the choice has no "
+                       "effect (player is asked to pick a card for nothing)")
+
         m = re.match(r"Trigger\s+(\S+)", line)
         if m and m.group(1) not in TRIGGER_ICONS and m.group(1) not in custom_icons:
             report("warning", idx, f"unknown Trigger icon: {m.group(1)}")
@@ -461,6 +495,13 @@ def main():
                         break
                 if nxt != "{":
                     report("warning", idx, "Else without following {")
+
+        if brace == 0:
+            m = re.match(r"\*([A-Za-z0-9_]+)", line)
+            if m and m.group(1) in timingless:
+                report("warning", idx,
+                       f"timing-less macro *{m.group(1)} at card level never triggers; "
+                       "put it inside an Auto:/Act: block (or use a timed macro such as *Healer)")
 
         if macros is not None:
             for m in re.finditer(r"\*([A-Za-z0-9_]+)(?:\(([^)]*)\))?", line):

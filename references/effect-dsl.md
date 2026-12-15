@@ -1473,6 +1473,8 @@ grep -n -A 15 "^Define: Scry" "/path/to/Weiss Schwarz_Data/StreamingAssets/Commo
 - `*DropSearch(TRAITLIST)` 宏体是 `SearchDeck HasTrait TRAITLIST`（未显式写 `IsCharacter`）；卡文要求角色时仍按官方宏使用，并在报告里说明。
 - `*Healer` 自带 `Auto: OnPlay`；如果效果原文是“登场时，你可以回复”，写在卡里的 `Auto: OnPlay` 下方会重复嵌套，应视结构直接用 `*Healer` 或仅用 `*OptionalHeal`。
 - `*OptionalHeal` / `*OptionalDraw` / `*OptionalDrawDiscard` 只是可复用的代码片段，**不带时机**，必须放在 `Auto:` / `Act:` / 其他块内部。
+- `*OptionalHeal` 的宏体是 `Question_Obvious` + `If Yes { Heal }`，没有“时计区有卡”判断。官方手写表常写成 `If Compare CardsInClock 1 OrMore { Question ...; If Yes { Heal } }`：两者是同一效果的两种写法（差别只是手写版空时计区不弹窗，且 `Question` 是真实询问、`Question_Obvious` 对 AI 恒为是）。看到官方展开写法不必改自己的宏调用。
+- **官方卡表存在把 `*OptionalHeal` 直接写在卡顶层（前面没有 `Auto: OnPlay`）的错误**（如 PRS/S138-061，共 4 张）：宏体不带时机，这样写永远不触发。对照官方卡表时不要照抄这种写法；要么包进 `Auto: OnPlay { *OptionalHeal }`，要么用自带时机的 `*Healer`。validator 会在给了 `--common-effects` 时报 `timing-less macro ... at card level`。
 - `*Scry` 不带时机，放在 `Auto:` 块内；`*ScryOnPlay` / `*OnPlayScry` 才自带 `Auto: OnPlay`。
 - `*OnAttackCheck2ChooseTrigger` 是“攻击时看顶 2，选 1 放回卡组顶，其余进休息室”，不是“触发两次”；双触发见 `*OnAttackPay1ToDoubleTrigger` 或 `GainSpecialEffect DoubleTrigger`。
 
@@ -2276,7 +2278,7 @@ Auto: OnAttack
 ```text
 Auto: OnAttack
 {
-    If Climax <高潮名> && StageContains 2 Other && HasTrait <特征>
+    If Climax <高潮名> &&& StageContains 2 Other && HasTrait <特征>
     {
         Burn 1
         ApplyEffectToPlayerUntil ReceiveNoDamageFromAutoEffects EndOfOpponentsTurn Phase Climax && Not MyTurn
@@ -2294,6 +2296,8 @@ Auto: OnAttack
     }
 }
 ```
+
+> `If Climax <卡名>` 后接其他条件：`&&&` 是官方主流写法，`&&` 在官方卡里也有（如 `If Climax 虜にしてア・ゲ・ル♡ && StageContains 3 Other`）且能正常解析。两种都不是错误；同一文件里保持一种即可，没有参考卡表时用 `&&&`。
 
 ### 12.38 精确张数条件（不是“以上/以下”）
 
@@ -2475,6 +2479,10 @@ Text 【自】这个能力1回合至多发动1次。此卡造成的伤害被取�
 ```
 
 等价手写：`SetXValue LastDamageGiven` + `Burn X`；`LastDamageGiven` 是触发本次能力的伤害量比较值。
+
+- 卡文有“**你可以**给对手造成相同的伤害”才用 `*OptionalBurn(LastDamageGiven)`；没有“可以”时是强制伤害，写 `SetXValue LastDamageGiven` + `Burn X`，不要套 `*OptionalBurn`。
+- `OnDamageCancel` / `OnDamageCanceled` 两种拼写官方都在用（官方文档：damage dealt by THIS card is canceled）；同一个文件里保持一种。
+- 若卡文还带“选择自己其他1个角色，那个回合中，给予这个能力”，见 §12.72 的有限嵌套写法。
 
 ### 12.49 两区域卡互换（手牌↔休息室 / 等级↔休息室）
 
@@ -2944,6 +2952,48 @@ If Climax いつか至る場所 ||| Climax ありのままでいること
 - “宣言卡组的话，卡组洗切”应放在洗切分支的末尾、`If` 外，保证没找到卡时也洗切。
 - CX联动前置：即使卡文没有写“高潮区有”，只要能力要选择/互换指定高潮，就应加 `If Climax A|B`；`Combo` 头只是展示元数据，不能替代该条件。
 
+### 12.72 自我递归的能力赋予（“选择其他1个角色，那个回合中，给予这个能力”）
+
+卡文：『【自】这个能力1回合最多发动1次。此卡给对手造成的伤害被取消时，给对手造成相同的伤害，选择自己其他1个角色，那个回合中，给予这个能力。』（BD/W125-030）
+
+DSL 没有“复制当前效果”的命令，只能把被赋予的能力**有限层嵌套**展开：
+
+```text
+PayCost 1 Discard 1 Any
+{
+    GainEffect
+    {
+        Auto: OnDamageCancel
+        {
+            SetXValue LastDamageGiven
+            Burn X
+            TargetLocation Stage
+            NarrowTargets Other
+            AIChoice Attacker
+            ChooseCharacterFromTargets 选择自己其他1个角色，那个回合中，给予这个能力
+            GainEffect
+            {
+                Auto: OnDamageCancel
+                {
+                    ...同上，再嵌套一层 GainEffect...
+                }
+                TimesPerTurn 1
+                Text 『【自】...』
+            }
+        }
+        TimesPerTurn 1
+        Text 『【自】...』
+    }
+}
+```
+
+- **层数**：第 1 层在发动能力的此卡上；之后每层传给“其他1个角色”。舞台满员 5 人时需要 4 次传递（此卡→A→B→C→D），即**至少 5 层**；官方 W125-030 写了 5 次传递、**共 6 层**（第 6 层只会传回已有角色）。按官方写 6 层。
+- **最深层只留效果**：第 6 层只有 `SetXValue LastDamageGiven` + `Burn X`，**不再**写 `TargetLocation`/`NarrowTargets`/`ChooseCharacterFromTargets`——选择后面没有任何动作时玩家会被要求选角色却什么都不发生（validator 会报 `Choose...FromTargets is the last statement`）。注意第 5 层的 `Choose` 后面紧跟第 6 层 `GainEffect`，是有意义的。
+- `NarrowTargets Other` 的“其他”是相对**持有该能力的那张卡**，所以第 5 次传递能传回此卡；那是新实例（`TimesPerTurn` 重新计数），严格说与卡面的无限递归仍有差距，属于 DSL 限制，转写时在报告里说明。
+- `GainEffect` 默认到回合结束，正好对应“那个回合中”；`TimesPerTurn 1` 写在每个 `GainEffect` 块内、`Auto` 块之后。
+- `AIChoice` 只是给 AI 的选择提示，可省略。
+- 用脚本按层数生成再校验括号，避免手写缩进/闭合出错。
+
 ---
 
 ## 13. 完整示例
@@ -3214,6 +3264,9 @@ Auto: OnAttack
 - [ ] 高潮区互换没有用 `Exchange`；使用 `MoveCard` 把原高潮移出 + `PopTargets`/`PlayClimax` 放入新高潮（12.71）。
 - [ ] 每个 `Peek` 都把剩余 ScryArea 卡处理掉（`EndPeek`/`PutTheRestIntoTheWaitingRoom`/`MoveCards`/`MoveCardToBottom`），没有只 `MoveCard Hand` 就结束。
 - [ ] “此卡的战斗中，对手不能使用事件/助太刀”使用 `NoEventsOnAttack`/`NoBackupOnAttack`（不是己方的 `CannotUse*`）。
+- [ ] “造成相同的伤害”带“你可以”才用 `*OptionalBurn(LastDamageGiven)`；否则 `SetXValue LastDamageGiven` + `Burn X`。
+- [ ] 自我递归的“给予这个能力”写了 6 层 `GainEffect`，最深层没有残留的 `ChooseCharacterFromTargets`（12.72）。
+- [ ] `If Climax <卡名>` 后面接其他条件用 `&&&` 或 `&&` 都可（`&&&` 为主流写法），同一文件保持一致。
 - [ ] OR 费用有前一行的 `CostOptions`；`SendClimax` 未附加 `NameEquals`；`Discard X Any` 的 X 已赋值。
 - [ ] 搭乘使用 `MarkerSelfUnderOther NameEquals ...`；按图标集中使用 `TargetBrainstormed` + `NarrowTargets HasTrigger ...`；多次 Scry 选择间有 `TargetLocation ScryArea`。
 - [ ] 参考卡表与 JSON 的 OCR 卡名/特征差异已报告并保留 JSON 正确名；JSON 缺失的 T/P 卡未臆造。
@@ -3295,6 +3348,9 @@ Auto: OnAttack
 34. **`RevealUpTo` 是公开，不是“看”。** 卡文写「看」用 `Peek`；只有「公开/展示」才用 `RevealUpTo`。
 35. **`Reorder` 至少要有 2 张目标。** 不足时先判断 `TargetCount` 或直接 `View`；否则可能报错或弹出空窗口。
 36. **「1张」和「至多1张」不同。** 「至多」用 `0 1`，`1 1` 是强制选 1。
+37. **`If Climax <卡名>` 后接条件，`&&&` 与 `&&` 都能解析。** `&&&` 是官方主流写法；不要把 `&&` 当成错误去“修复”，也不要因为 §12.37 的模板改成 `&&&` 就断言旧卡有错。
+38. **“给予这个能力”是递归，层数按舞台人数算。** 满员舞台要 4 次传递（至少 5 层），官方 W125-030 写 6 层；按 6 层写，最深层不要再留 `ChooseCharacterFromTargets`（§12.72）。
+39. **“相同的伤害”不一定可选。** 卡文没有“你可以”时用 `SetXValue LastDamageGiven` + `Burn X`，`*OptionalBurn` 会多出一个询问。
 
 ---
 
@@ -3712,7 +3768,9 @@ JSON
 | 条件获得触发图标 | 卡头 `ConditionalTrigger Choice LocationContains Climax 1 HasTrigger Choice`（+ `Text` 说明） | 只写 Text 不写字段 |
 | 警铃 | `Auto: ... { ... }` 后另起一行 `Alarm` | 写成前缀 `Alarm: ...` 或漏掉 |
 | 单卡不能再演 | `GainSpecialEffect CannotEncoreThis` | 用 `BlockEncore`/`BlockOpponentEncore`（玩家级整回合封锁） |
-| 伤害取消造成同量伤害 | `Auto: OnDamageCancel { *OptionalBurn(LastDamageGiven) } TimesPerTurn 1` | 固定写 Burn 数值或臆造命令 |
+| 伤害取消造成同量伤害 | 可选：`Auto: OnDamageCancel { *OptionalBurn(LastDamageGiven) } TimesPerTurn 1`；强制：`SetXValue LastDamageGiven` + `Burn X` | 固定写 Burn 数值、臆造命令，或强制伤害也套 `*OptionalBurn` |
+| 递归“给予这个能力” | 6 层 `GainEffect` 嵌套，最深层只剩 `Burn X`（12.72） | 只写 1–4 层（舞台满员后传不到）；选择后面没有任何动作 |
+| `If Climax` 后接条件 | `If Climax <卡名> &&& StageContains ...`（`&&` 也可解析） | 把官方卡里的 `&&` 当成错误去改 |
 | 两区域卡互换 | 两边取目标后 `SaveTargets`/`AddCurrentToSavedTargets`/`LoadTargets` + `Exchange`；等级↔休息室用 `*ExchangeCardInLevelWithWaitingRoom(A,B)` | 直接 `Exchange` 但目标不足 2 张 |
 | 变身 vs SHIFT | 变身/CHANGE 用 `Change`；SHIFT 用 `Auto: Shift { ... Shift }` / `*ClockShift` | 把“变身”写成 `Auto: Shift` |
 | 多高潮名 CX 联动 | `Combo A|B` + 实际时机 + 对应费用（如 `Discard 1 NameEquals A|B`） | 把“手牌高潮作为费用”误写成 `If Climax` / `OnSpecificClimaxPlay` |

@@ -182,7 +182,9 @@ Climax icons:
 - **Backup N:** auto-generates standard backup from card header; add `Auto: OnUseThisCardsBackup`/`Quick`/`ActivationRequirement` for extra effects/limits; special card costs may not be fully expressible — follow reference card table and report.
 - **PlaceOnStage args:** `True` first arg = only empty slot; `False` = any legal position. “任意位置” = `PlaceOnStage False True True False`; “没有角色的位置” = `True True True False`.
 - **Zone exchange:** two cards exchange = establish both targets via `SaveTargets`/`AddCurrentToSavedTargets`/`LoadTargets` then `Exchange`; level↔waiting room shortcut = `*ExchangeCardInLevelWithWaitingRoom(LEVELREQ,WRREQ)`.
-- **Damage cancel same amount:** `Auto: OnDamageCancel { *OptionalBurn(LastDamageGiven) }` (+ `TimesPerTurn 1` if limited).
+- **Damage cancel same amount:** `Auto: OnDamageCancel { *OptionalBurn(LastDamageGiven) }` (+ `TimesPerTurn 1` if limited) only when the text says “你可以”; mandatory damage is `SetXValue LastDamageGiven` + `Burn X`.
+- **Self-recursive ability grant** (“选择自己其他1个角色，那个回合中，给予这个能力”): no command copies the current effect, so nest `GainEffect` **6 levels** as the official W125-030 table does (a full 5-slot stage needs 4 hops = at least 5 levels); each passing level = `TargetLocation Stage; NarrowTargets Other; ChooseCharacterFromTargets; GainEffect {…}`, `TimesPerTurn 1` inside each. The deepest (6th) level keeps only the effect and no `Choose...`; a `Choose...FromTargets` with nothing after it is a no-op pick (validator warns).
+- **`If Climax <name>` followed by more conditions:** `&&&` is the majority official form, but `&&` also parses (official tables use both); neither is an error — don't "fix" one into the other, just stay consistent within a file.
 - **Marker placement:** both the explicit `TargetSelf + SaveTargets + MarkerTargetsUnderSavedTarget_FaceUp` pattern and direct `Marker_FaceUp`/`Marker_FaceDown` (put current target under this card) are used in official tables; match the official table when available.
 - **Data conflict:** if official code contradicts its own listed Text (known in real sets), follow the Text/JSON effect semantic, add a report note, and don't silently copy the apparent bug.
 - **Official table OCR/typos & extra cards:** for card names/traits, if the official reference table has obvious OCR corruption vs JSON/card text (e.g. アリー vs マリー, ブラウダ vs プラウダ, 黑森峰 vs 黒森峰), keep JSON's correct name/trait and report the conflict; use the official table for effect-code mechanics. Official tables may also contain T/P promo/parallel cards absent from JSON.
@@ -211,7 +213,7 @@ Climax icons:
 | `validate_carddata_snippet` | validate a text snippet |
 | `lookup_syntax` | search the DSL guide |
 | `list_guide_sections` | list guide headings |
-| `get_guide_section` | read one guide section |
+| `get_guide_section` | read one guide section by number (`6` for a `##` section incl. its subsections, `12.72` for a `###` template) |
 | `get_mapping` | read the TCGToolWS mapping reference |
 
 Run directly:
@@ -241,7 +243,7 @@ Restart the MCP client/session after adding it.
 ## Scripts
 
 - `scripts/prepare_tcgtoolws.py` — deterministic JSON normalization; outputs JSON or Markdown worksheet. Does not translate effects.
-- `scripts/validate_carddata.py` — heuristic validator; checks blocks, braces, names/colors, timings, deprecated commands, macro existence/arg count, plus semantic lints for opponent-zone destinations, `UntilEndOfOpponentsTurn` adjacency, `ConditionalTrigger` placement, unknown `GainSpecialEffect` flags, `DoubleTrigger + TimesPerTurn` misuse, `InMemory` vs “记忆” condition, and `MoveToOpenPositionWithOpponent` arguments.
+- `scripts/validate_carddata.py` — heuristic validator; checks blocks, braces, names/colors, timings, deprecated commands, macro existence/arg count, plus semantic lints for opponent-zone destinations, `UntilEndOfOpponentsTurn` adjacency, `ConditionalTrigger` placement, unknown `GainSpecialEffect` flags, `DoubleTrigger + TimesPerTurn` misuse, `InMemory` vs “记忆” condition, `MoveToOpenPositionWithOpponent` arguments, and a dangling `Choose...FromTargets` (a choice with no action after it). With `--common-effects` it also flags timing-less macros (`*OptionalHeal`, `*Scry`, …) written at card level — those never trigger (official PRS/S138-061 has this bug).
 
 ## References
 
@@ -285,6 +287,8 @@ Key sections: 4 timings, 5 costs, 6 conditions, 7 targets, 8 actions, 10 macros,
 - Custom triggers (`Recovery`, `Focus`) have file-level `CustomTriggerIcon` / `CustomTriggerEffect` definitions and cards use `Trigger <Name>`.
 - Complex cards (`Repeat`, `SaveTargets`, `RememberTargets`, `RememberSlot`, `ScheduleEffect`, `MultipleChoiceQuestion`, `GainEffect`, `HandAction`, `Cont: Memory`, `Cont: LevelGiveAllYourCards`) are manually reviewed.
 - JSON names are preserved unless the arbitration rule says the official card table overrides; differences from old CardData are reported, not silently overwritten.
+- Recursive “给予这个能力” grants use 6 nested `GainEffect` levels with no dangling `ChooseCharacterFromTargets` at the deepest level (§12.72); mandatory same-damage uses `SetXValue LastDamageGiven` + `Burn X`, not `*OptionalBurn`.
+- A `Choose...FromTargets` never ends its block with nothing after it; a condition ending in a card name (`If Climax <name>`) may be joined by `&&&` or `&&` (keep one style per file).
 
 ## Pitfalls
 
@@ -313,3 +317,8 @@ Key sections: 4 timings, 5 costs, 6 conditions, 7 targets, 8 actions, 10 macros,
 - `Exchange` must not be used to move a card into the climax zone; use `MoveCard` out + `PlayClimax`.
 - CX联动 abilities that select/swap a named climax need an `If Climax A|B` guard even if the text does not say “高潮区有”; `Combo` alone does not enforce it.
 - After `Peek`, resolve the remaining ScryArea cards with `EndPeek`, `PutTheRestIntoTheWaitingRoom`, or `MoveCards`/`MoveCardToBottom`; a single `MoveCard Hand` leaves the rest stranded.
+- Recursion depth for “给予这个能力”: fewer than 5 `GainEffect` levels leaves the last character on a full stage without the ability; write 6 as the official table does (§12.72).
+- Before labelling a line in an official table a flaw, trace what follows it (a `Choose...FromTargets` followed by `GainEffect` is meaningful); report only verified problems.
+- `*OptionalBurn` on a mandatory “给对手造成相同的伤害” adds an extra yes/no prompt the card text does not have.
+- `If Climax <name> && ...` vs `&&&`: both parse; `&&&` is the majority form. Don't report the other form as an error.
+- A timing-less macro (`*OptionalHeal`, `*Scry`, …) placed at card level without an `Auto:`/`Act:` wrapper never triggers. Official tables contain this bug (PRS/S138-061 and 3 more); don't copy it — wrap it or use `*Healer`.

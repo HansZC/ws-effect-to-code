@@ -144,17 +144,26 @@ def tool_sections(_args):
 def tool_get_section(args):
     section = args["section"].strip()
     lines = GUIDE.read_text(encoding="utf-8").splitlines()
-    heads = _headings()
+    heads = [(i, len(line) - len(line.lstrip("#")), line.lstrip("#").strip())
+            for i, line in enumerate(lines)
+            if line.startswith("## ") or line.startswith("### ")]
     start = None
-    for i, title in heads:
-        if title.startswith(section) or section.lower() in title.lower():
+    for i, _level, title in heads:
+        if (title.split() or [""])[0].rstrip(".") == section:
             start = i
             break
     if start is None:
+        for i, _level, title in heads:
+            if title.startswith(section) or section.lower() in title.lower():
+                start = i
+                break
+    if start is None:
         return _text(f"section not found: {section}", True)
+    # a `##` section spans its `###` subsections; a `###` section ends at the next heading
+    start_level = next(level for i, level, _t in heads if i == start)
     end = len(lines)
-    for i, _title in heads:
-        if i > start:
+    for i, level, _title in heads:
+        if i > start and level <= start_level:
             end = i
             break
     return _text("\n".join(lines[start:end]).strip())
