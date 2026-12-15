@@ -1378,7 +1378,7 @@ Define: MacroName(PARAM1,PARAM2)
 | `*OptionalHeal` | 可复用的“可以回复”片段（无时机）：可以把自己时钟顶 1 张送休息室 |
 | `*OptionalBurn(AMOUNT)` | 可以给对手 AMOUNT 伤害 |
 | `*OptionalBlindStock` | 可以把卡组顶 1 张放入库存 |
-| `*Healer` | 完整的登场时回血能力：`Auto: OnPlay` + `If CardsInClock >= 1` + `Question_Obvious` + `Heal` |
+| `*Healer` | 完整的登场时回血能力：`Auto: OnPlay` + `If Compare CardsInClock 1 OrMore` + `Question_Obvious` + `If Yes { Heal }`；**自带 `Tag Healer` 与 `Text`**（`Text`＝「【自】此卡从手牌登场时，你可以将自己时计区上方1枚卡送入控室。」，`Question_Obvious` 文案＝「是否将时计区上方1枚卡送入控室?」）。用它时不要再写 `Auto: OnPlay`，也不要再追加 JSON 的 `Text` |
 | `*OptionalHeal` | **不带时机**的可选回血片段（`Question_Obvious` + `Heal`），用于在别的效果块里插入“可以回复” |
 | `*StockHealer` | 登场时弃 1 手牌，把时钟顶 1 张放库存 |
 | `*Check4Add1(TRAITLIST)` | 看顶 4，选 1 张特征卡加入手牌，其余进休息室 |
@@ -1471,7 +1471,7 @@ grep -n -A 15 "^Define: Scry" "/path/to/Weiss Schwarz_Data/StreamingAssets/Commo
 - `*CheckAndAdd(NUMBER)` 等旧宏内部可能仍调用已弃用命令（如 `ChooseCard`）；官方卡表仍在使用这些宏。validator 只检查宏存在/参数个数，不展开宏体；若手写展开版，用新命令 `ChooseCardsFromTargets`，若用官方宏则保留宏调用并记录。
 - `*Act1RestSelfSalvageBrainstorm(Any)` 等带 `TRAITLIST` 宏在无特征要求时传 `Any`；宏体会生成 `HasTrait Any`（引擎按无特征限制处理），按宏签名写即可，不要自己改写成奇怪的 `IsCharacter && HasTrait Any` 以外的形式。
 - `*DropSearch(TRAITLIST)` 宏体是 `SearchDeck HasTrait TRAITLIST`（未显式写 `IsCharacter`）；卡文要求角色时仍按官方宏使用，并在报告里说明。
-- `*Healer` 自带 `Auto: OnPlay`；如果效果原文是“登场时，你可以回复”，写在卡里的 `Auto: OnPlay` 下方会重复嵌套，应视结构直接用 `*Healer` 或仅用 `*OptionalHeal`。
+- `*Healer` 自带 `Auto: OnPlay` + `Tag Healer` + `Text`；如果效果原文是“登场时，你可以回复”，写在卡里的 `Auto: OnPlay` 下方会重复嵌套，应视结构直接用 `*Healer` 或仅用 `*OptionalHeal`。它内嵌的 `Text` 是「【自】此卡从手牌登场时，你可以将自己时计区上方1枚卡送入控室。」（用“时计区上方1枚卡/控室”等旧译词），故用 `*Healer` 后**不要再追加 JSON 的 `Text`**；若卡面原文措辞与宏文本不同且必须逐字呈现，改手写展开（等价手写见上表：`Auto: OnPlay { If Compare CardsInClock 1 OrMore { Question_Obvious …; If Yes { Heal } } }` + 自己的 `Text`）。
 - `*OptionalHeal` / `*OptionalDraw` / `*OptionalDrawDiscard` 只是可复用的代码片段，**不带时机**，必须放在 `Auto:` / `Act:` / 其他块内部。
 - `*OptionalHeal` 的宏体是 `Question_Obvious` + `If Yes { Heal }`，没有“时计区有卡”判断。官方手写表常写成 `If Compare CardsInClock 1 OrMore { Question ...; If Yes { Heal } }`：两者是同一效果的两种写法（差别只是手写版空时计区不弹窗，且 `Question` 是真实询问、`Question_Obvious` 对 AI 恒为是）。看到官方展开写法不必改自己的宏调用。
 - **官方卡表存在把 `*OptionalHeal` 直接写在卡顶层（前面没有 `Auto: OnPlay`）的错误**（如 PRS/S138-061，共 4 张）：宏体不带时机，这样写永远不触发。对照官方卡表时不要照抄这种写法；要么包进 `Auto: OnPlay { *OptionalHeal }`，要么用自带时机的 `*Healer`。validator 会在给了 `--common-effects` 时报 `timing-less macro ... at card level`。
