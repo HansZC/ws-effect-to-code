@@ -39,6 +39,7 @@ Turn TCGToolWS card JSON (or raw Chinese card text) into valid CyberWS `CardData
 
 5. **Cross-check**
    - If an existing CyberWS `CardData.txt` exists, compare name, trigger, cost, power, soul, and effect intent.
+   - **Local reference data (last resort only):** the user normally asks for cards that do not exist locally yet, so do **not** try to find the same card/set under `<CyberWS install>/Weiss Schwarz_Data/StreamingAssets/Cards/**/CardData.txt` — that lookup will usually fail. Only when the bundled guide truly cannot guarantee the writing and the user strongly requires one-shot correctness may you, as a last resort, scan existing CardData for **similar effects** and how they are implemented; keep it brief and time-boxed so it doesn't turn into a long search. Prefer honestly telling the user which information is missing — they are glad to help.
    - **Arbitration rule:** effect semantics and card text come from the JSON (原始效果描述以 JSON 为准). Use the official CyberWS card table to supply working command names/mechanics that the bundled guide may not list (e.g. `Fusion`, `TriggerCheck`, `SelectableWithTriggerIcon`, `DamageFromTheBottom`). If the two conflict on **card header data** (name, power, soul, count, card ID), report every conflict explicitly and follow the target card table's values when the task requires game-identical data; never silently copy either side, and never discard a JSON-described effect just because the guide lacks a command.
 
 ## Input: TCGToolWS JSON
@@ -75,7 +76,7 @@ Mapping rules:
 | `【LINK】` | `Trait1 Link` + `Text` |
 | `【CX联动】` | `Combo <climax name>` (multiple names: `Combo A\|B`) + `Auto: OnSpecificClimaxPlay <climax name>` (preferred); if the ability also triggers on 攻击时/结束时/战斗对手倒置时, use that timing + `If Climax <name>`; **if the ability selects/swaps a named climax from the climax zone but the text does not literally say 高潮区有, still add `If Climax A\|B` as the combo guard**; if the text only discards a named climax from hand as cost, use the actual timing + cost instead of forcing `If Climax` |
 | `【反击】` | `Counter` on event (character backup uses `Backup N` / `Act_Backup`, never `Counter`) |
-| `变身` / `CHANGE` | `Auto: <timing>` + `PayCost SendSelf Hand/WaitingRoom` + `SearchLocationForTargets ...` + `Change` |
+| `变身` / `CHANGE` | `Auto: <timing>` + `PayCost SendSelf Hand/WaitingRoom` + `SearchLocationForTargets ...` + `Change`; replacement sourced from **this card's own markers** (“从此卡的指示物或休息室选择1张…”) must not use `Fusion` — use the `MoveCard ScryArea` + `Exchange` flow (§12.73) |
 | `SHIFT` | `Auto: Shift { If Compare MyLevel N OrMore { Shift } }` or `*ClockShift(LEVEL,COLOR)` (different from 变身/CHANGE) |
 | `搭乘` | `Act: MarkerSelfUnderOther NameEquals <其他角色卡名> { ... }`（官方也见 `MarkerSelfUnderOther_FaceUp`；把此卡表侧放到指定己方角色下方作为标记并执行效果） |
 | “此卡的战斗中，对手不能使用事件/助太刀” | `GainSpecialEffect NoEventsOnAttack` / `NoBackupOnAttack`（放在 `Cont: GiveSelf` / `GainEffect` 内）；不是己方限制用 `CannotUseEvents`/`CannotUseBackup` |
@@ -93,7 +94,7 @@ Mapping rules:
 | 对手的卡移动 | destination carries `Opponent*` (`OpponentMemory`/`OpponentWaitingRoom`/`OpponentDeck`/`BottomOfOpponentDeck`) |
 | 其他卡获得触发图标 | `Cont: GiveSelf { TargetLocation Climax; IfTarget HasTrigger <Icon> { AddToOtherCardsTriggerIcon <Icon> NameEquals <card> } }` |
 | 扩展触发图标可选范围 | `Cont: GiveWaitingRoom { If NameEquals <card> { SelectableWithTriggerIcon Door } }` |
-| 融合 / 此卡作为指示物 | `Fusion`（放置到原位置 + 此卡作为指示物）；通用自身作标记用 `SaveTargets → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp` |
+| 融合 / 此卡作为指示物 | `Fusion`（放置到原位置 + 此卡作为指示物；replacement source must be a normal card — if it is a marker under this card, use §12.73）；通用自身作标记用 `SaveTargets → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp` |
 | “执行2次触发判定，执行2次的话……” | nested `OnThisTriggerCheck` + `TriggerCheck`（§12.65），不是 `DoubleTrigger + TimesPerTurn` |
 | `经验` | `Compare Experience N ...` or `Cont: LevelGiveAllYourCards` + `InLevel` for an experience card |
 | `绊` | `With BOND` condition / `Bond <name>` action — BOND is a marker, not a trait |
@@ -174,7 +175,7 @@ Climax icons:
 - **Grant trigger icon to other cards:** `Cont: GiveSelf { TargetLocation Climax; IfTarget HasTrigger Choice { AddToOtherCardsTriggerIcon Choice NameEquals <card> } }`; the card-header `ConditionalTrigger` only gives the icon to this card itself (`§12.66`).
 - **Extend a trigger icon's selectable range:** `Cont: GiveWaitingRoom { If NameEquals <card> { SelectableWithTriggerIcon Door } }` for “your [salvage] effect can choose 「X」” (`§12.67`).
 - **Damage from the bottom of the deck:** `Cont: GiveSelf { GainSpecialEffect DamageFromTheBottom }`; the official flag is `DamageFromTheBottom`, not a self-invented name, and not Text-only (`§12.68`).
-- **Fusion / old card becomes a marker:** “place the chosen card at this card's position, then this card face-up under it as a marker” uses `Fusion`; for a generic self-as-marker use `SaveTargets → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp` (`§12.69`).
+- **Fusion / old card becomes a marker:** “place the chosen card at this card's position, then this card face-up under it as a marker” uses `Fusion` when the replacement card is a normal card (hand/deck/waiting room); for a generic self-as-marker use `SaveTargets → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp` (`§12.69`). **If the replacement card is currently a marker under this card** (“从此卡的指示物或休息室选择1张…” 变身), do **not** use `Fusion`: first `MoveCard ScryArea` to detach the marker, then `SaveTargets → AddSelfToTargets → Exchange → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp → LoadTargets → Rest` (`§12.73`, official SPY/S106-079).
 - **Preserve every qualifier:** “其他《A》或《B》的角色被正面攻击时”/“《A》或《B》的角色攻击时” must add `IfTarget`/`IfOther HasTrait A\|B`; “高潮区的「X」” costs need `If Climax X` (or `Combo` + guard); “选择1张” is mandatory (`1 1`). Simplifying into `TargetOther`/`OnOtherAttacks`/`SendClimax` must not drop these filters (`§12.64`).
 - **Temporary ability for the turn placed:** official tables often write `Auto: OnPlay { GainEffect { Auto: OnAttack { ... } } }` (or `If PlayedThisTurn` inside `Auto: OnAttack`) rather than adding a separate `Cont`.
 - **In-hand restriction / DeckLimit:** `DeckLimit N` appears in card header when text says “同名卡最多 N 张”; `Requirement StageContains 1 ...` encodes positive “you must have X to play this” from “没有 X 的话不能从手牌使用”.
@@ -300,6 +301,7 @@ Key sections: 4 timings, 5 costs, 6 conditions, 7 targets, 8 actions, 10 macros,
 - A `Choose...FromTargets` never ends its block with nothing after it; a condition ending in a card name (`If Climax <name>`) may be joined by `&&&` or `&&` (keep one style per file).
 - Standby-trigger placement uses `PlacedBy Standby` (never `PlacedBy StandbyClimax`); other/opponent variants use `OnOtherPlacedBy Standby` / `OnOpponentPlacedBy Standby`.
 - “正面朝上放到此卡下作指示物” costs use `MarkerOtherUnderThis_FaceUp`, or bare `MarkerOtherUnderThis` followed by `TargetLocation Marker; FlipFaceUp`.
+- 变身/CHANGE whose replacement comes from this card's own markers uses the §12.73 `MoveCard ScryArea` + `Exchange` flow, **not** `Fusion`; the source choice is guarded by `IfTarget HasMarker`, optional triggering uses `Question`, and the placed card is re-targeted (`LoadTargets`) before `Rest`.
 - Every “按喜欢的顺序放置到卡组底” ends with `Reorder` after `MoveCardToBottom` (waiting-room selections included), guarded by `If Compare TargetCount 2 OrMore` when fewer than 2 targets are possible.
 
 ## Pitfalls
@@ -310,6 +312,9 @@ Key sections: 4 timings, 5 costs, 6 conditions, 7 targets, 8 actions, 10 macros,
 - `SaveTargets` does not persist across effects; use `RememberTargets` for "selected by this card's effect" cross-effect memory.
 - `OnReversed` and `OnOpponentReverse`/`OnReverseOpponent` are opposite perspectives.
 - `变身` is CHANGE (`Change`), not `Auto: Shift`; `SHIFT` is the clock-swap keyword.
+- **变身 sourced from this card's own markers is not `Fusion`:** move the chosen marker to `ScryArea` first (`MoveCard ScryArea`) to strip its marker status, then `SaveTargets → AddSelfToTargets → Exchange → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp → LoadTargets → Rest` (`§12.73`).
+- **Guard source availability before offering a choice:** for “从指示物或休息室选择”, first `TargetSelf; IfTarget HasMarker`; with no markers go straight to the waiting-room branch — don't present a dead “markers” option.
+- **Optional replacement asks with `Question`, not `Question_Obvious`:** `Question_Obvious` auto-affirms for AI and for players with optional prompts off, turning 「你可以」 into a default action; after the replacement `LoadTargets` before `Rest`, never rely on leftover current targets.
 - `Counter` belongs to Event headers only; character backups use `Backup` / `Act_Backup`.
 - `all_cards` may contain variant IDs (`...S`/`...R`/`...SP`) and often puts a variant first; the card block ID must be the JSON top-level key/base ID. Exception: when the top-level key is absent from `all_cards` (e.g. key `125` with only `125S`), that remaining code is the card's real code — use it.
 - Promo/T cards (e.g. `MDE/SE45-P01`–`P03`, `GUP/W141-T01`–`T38`/`P01`) may be absent from the JSON; official tables may also contain cards absent from the JSON. Report them, don't fabricate.

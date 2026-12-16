@@ -8,6 +8,8 @@
 
 示例卡数：60（50 角色 + 3 事件 + 7 高潮）。现有 CyberWS `MDE/SE45` 为 63 张，多出 P01/P02/P03 三张 promo。
 
+**本地参考卡表（仅作最后手段）**：用户通常要写的是本地尚不存在的新卡，**不要**按卡号/卡名去找同卡/同系列（一般查不到）。只有指南确实无法保证写法且用户强烈要求一次正确时，才可把本机 CyberWS 安装目录的 `Weiss Schwarz_Data/StreamingAssets/Cards/**/CardData.txt` 当作**类似效果**的实现参照；不优先考虑、控制时间。更推荐直接向用户说明缺少的信息。
+
 ## 2. JSON 结构
 
 每张卡：
@@ -72,7 +74,7 @@
 | `【LINK】` | `Trait1 Link` + `Text` |
 | `【CX联动】` | `Combo 高潮名` + `Auto: OnSpecificClimaxPlay 高潮名`（首选；若还依赖攻击/结束时等时机则用该时机 + `If Climax 高潮名`）。**若能力从高潮区选择/互换指定高潮，即使卡文没写“高潮区有”，也要加 `If Climax A\|B`；`Combo` 不能替代该条件** |
 | `【反击】` | 事件卡头 `Counter`（角色不用 Counter；助太刀用 `Backup` / `Act_Backup`） |
-| `变身` / `CHANGE` | `Auto: <时机>` + `PayCost SendSelf Hand/WaitingRoom` + `SearchLocationForTargets ...` + `Change` |
+| `变身` / `CHANGE` | `Auto: <时机>` + `PayCost SendSelf Hand/WaitingRoom` + `SearchLocationForTargets ...` + `Change`；替换源是**此卡的指示物**时不要用 `Fusion`，改用 `MoveCard ScryArea` + `Exchange` 流程（`references/effect-dsl.md` §12.73） |
 | `SHIFT` | `Auto: Shift { If Compare MyLevel N OrMore { Shift } }` 或 `*ClockShift(LEVEL,COLOR)` |
 | “所有区域的此卡获得触发标记 X” | 卡头 `ConditionalTrigger <Icon> <条件>` |
 | “那个角色不能使用再演” | `GainSpecialEffect CannotEncoreThis`（单卡；非 `BlockEncore`） |
@@ -95,7 +97,7 @@
 | “执行2次触发判定。执行2次的话，……” | `GainEffect { Auto: OnThisTriggerCheck { GainEffect { Auto: OnThisTriggerCheck { ... } TimesPerTurn 1 Quick } TriggerCheck } TimesPerTurn 1 Quick }`；不要用 `DoubleTrigger + TimesPerTurn` 近似 |
 | “你其他全部区域的「X」获得触发标记 Y” | `Cont: GiveSelf { TargetLocation Climax; IfTarget HasTrigger Y { AddToOtherCardsTriggerIcon Y NameEquals X } }`（卡头 `ConditionalTrigger` 只给此卡自己） |
 | “你 [salvage] 的效果可以选择自己休息室的「X」” | `Cont: GiveWaitingRoom { If NameEquals X { SelectableWithTriggerIcon Door } }` |
-| “放置到此卡的位置。之后，此卡作为指示物” | `... If HasTarget { Fusion }`；自己成为标记的通用写法：`SaveTargets → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp` |
+| “放置到此卡的位置。之后，此卡作为指示物” | `... If HasTarget { Fusion }`（替换源为普通卡时）；自己成为标记的通用写法：`SaveTargets → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp`；替换源是此卡自身指示物时用 §12.73 的 ScryArea + Exchange 流程 |
 | 高潮区 ↔ 卡组/休息室互换 | `SearchLocationForTargets → PushTargets → If LocationContains Climax 1 Not SameNameAsTarget → TargetLocation Climax → MoveCard Deck/WaitingRoom → PopTargets → PlayClimax`；不要用 `Exchange` 把卡换进高潮区 |
 | `Peek` 后的剩余卡 | `EndPeek` / `PutTheRestIntoTheWaitingRoom` / `MoveCards` / `MoveCardToBottom`；只 `MoveCard Hand` 会让其余卡留在 ScryArea |
 | `助太刀N 等级M` | `Backup N` 的库存费用取卡头 `Cost`（`Cost 0` 不付库存）；特殊费用/效果用 `Act_Backup: N` + `ActivationRequirement Compare MyLevel M OrMore` |

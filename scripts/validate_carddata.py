@@ -15,8 +15,9 @@ Checks:
   - macro existence and argument count when --common-effects is supplied
   - semantic lints (warning): opponent-zone destinations, UntilEndOfOpponentsTurn
     adjacency, ConditionalTrigger placement, unknown GainSpecialEffect flags,
-    double-trigger + TimesPerTurn misuse, InMemory vs 记忆 condition, and
-    MoveToOpenPositionWithOpponent argument misuse
+    double-trigger + TimesPerTurn misuse, InMemory vs 记忆 condition,
+    MoveToOpenPositionWithOpponent argument misuse, and Fusion with a
+    marker-sourced replacement (use the §12.73 Exchange flow)
 
 This is a heuristic checker, not a full parser. Exit code 1 means errors.
 """
@@ -442,6 +443,22 @@ def main():
                 report("warning", idx,
                        f"{m.group(1)} {dest} moves an opponent-owned card into your zone; "
                        f"use Opponent{dest} (e.g. OpponentMemory/OpponentWaitingRoom/OpponentDeck)")
+
+        if re.match(r"^Fusion\b", line):
+            marker_set = False
+            scry_detached = False
+            for prev in recent:
+                if re.match(r"^(?:TargetLocation Marker|TargetMarkersUnderTargets|"
+                            r"SearchLocationForTargets Marker)\b", prev):
+                    marker_set = True
+                    scry_detached = False
+                elif re.match(r"^MoveCards? ScryArea\b", prev):
+                    scry_detached = True
+            if marker_set and not scry_detached:
+                report("warning", idx,
+                       "Fusion with a marker-sourced replacement: detach the marker first "
+                       "(MoveCard ScryArea) and use the Exchange flow instead "
+                       "(effect-dsl.md §12.73)")
 
         m = re.match(r"Auto:\s*(.+)$", line)
         if m:

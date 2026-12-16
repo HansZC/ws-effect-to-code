@@ -334,6 +334,7 @@ Auto: StartClimaxPhase
 }
 ```
 
+- **变身替换源是“此卡下方的指示物”或休息室时**（卡文：“你可以从此卡的指示物或自己的休息室中选择1张「X」……”）：**不要直接 `Fusion`**——替换源本身是标记时，`Fusion` 的“把替换卡放到此卡位置”前提不成立，摆放/归属容易出错。改用 Exchange 流程（§12.73）：先把选中的指示物 `MoveCard ScryArea` 解除标记从属，再 `SaveTargets → AddSelfToTargets → Exchange → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp → LoadTargets → Rest`。可选分支先 `TargetSelf; IfTarget HasMarker` 判断有无指示物，再决定是否提供“指示物/休息室”二选一。
 - **SHIFT（换时计区卡）** 是另一个关键词，用 `Auto: Shift { If Compare MyLevel N OrMore { Shift } }`，或直接 `*ClockShift(LEVEL,COLOR)`。不要把它和“变身/CHANGE”混用。
 - **搭乘 / 骑乘（标记作为费用）**：卡文“搭乘 [此卡正面朝上作为其他你的「X」的标记]”常用 `Act: MarkerSelfUnderOther NameEquals <X> { ... }` 实现；作为费用时也可写 `PayCost MarkerSelfUnderOther NameEquals <X>` / `Act: 1 MarkerSelfUnderOther NameEquals <X>`。官方文档也列出 `MarkerSelfUnderOther_FaceUp [条件]` / `MarkerSelfUnderOther_FaceDown [条件]`；优先沿用同卡表写法，`NameEquals` 前是否加 `Other` 按卡文/参考卡表。
 - **助太刀**：角色卡头 `Backup N` 会按卡头费用/等级自动生成标准助太刀。若卡文有额外效果/费用，官方参考卡表通常仍写 `Backup N`，再写 `Auto: OnUseThisCardsBackup`（内部可含 `PayCost ...`、`If ...` 等）、`Quick`、`ActivationRequirement`；无法完全表达时保留参考写法并在注释/报告中说明。角色卡不要加 `Counter`。
@@ -1013,7 +1014,7 @@ SaveTargets
 | `MoveToFacing` | 移动到正对这张卡的位置，或与正对面角色交换 |
 | `Exchange` | 交换两个目标（两目标必须都在可交换区域；跨“舞台↔休息室”的互换优先用 `RememberSlot + PlaceOnRememberedSlot`）。**不要把卡换进高潮区**：高潮区互换用 `MoveCard` 把原高潮移出，再用 `PlayClimax` 放入新高潮 |
 | `Change` | 把目标放到这张卡刚离开的位置（竖置），触发 OnChange |
-| `Fusion` | 融合/合体：把选中的手牌卡放到这张卡的位置，并**把这张卡表侧放到新卡下方作为指示物**（对应“放置到此卡的位置。之后，此卡正面朝上作为指示物”）；优先于 `Change + MarkerSelfUnderOther` |
+| `Fusion` | 融合/合体：把选中的手牌卡放到这张卡的位置，并**把这张表侧放到新卡下方作为指示物**（对应“放置到此卡的位置。之后，此卡正面朝上作为指示物”）；优先于 `Change + MarkerSelfUnderOther`；替换源须为普通卡，若替换源是此卡自身下方指示物则走 §12.73 |
 | `AddSelfToTargets` | 把效果所属卡自己加入当前目标列表（用于“那个角色和此卡”同时获得能力/强化） |
 | `ChangeRested` | 同上，但横置 |
 | `Revive` | 回到之前的位置，横置 |
@@ -2888,6 +2889,7 @@ Text ...
 
 - `Fusion` 一次完成“新卡放到此卡位置 + 此卡表侧作为其指示物”，优于 `Change + MarkerSelfUnderOther`（`Change` 后源卡已离场，锚定容易失败）。
 - 若参考卡表写成 `Change` 后再用条件挑人放标记，需确认锚点是不是刚放下的那张卡。
+- **替换源是此卡自身下方的指示物时，不要用 `Fusion`**（如“变身：从此卡的指示物或自己的休息室中选择1张「X」横置放置到此卡的位置”）。`Fusion` 默认替换源是一张正常卡牌；对当前处于标记状态的替换源，官方手写表（SPY/S106-079）改走 §12.73 的 Exchange 流程，先把该指示物 `MoveCard ScryArea` 解除标记从属，再交换。
 
 “合体 [己方舞台1个「X」正面朝上放到此卡下作指示物] … 从卡组找「Y」放到此卡原位置，此卡与全部指示物放到「Y」下方，到下一个对手回合结束该角色+1500，卡组洗切”的完整写法：
 
@@ -3033,6 +3035,72 @@ PayCost 1 Discard 1 Any
 - `GainEffect` 默认到回合结束，正好对应“那个回合中”；`TimesPerTurn 1` 写在每个 `GainEffect` 块内、`Auto` 块之后。
 - `AIChoice` 只是给 AI 的选择提示，可省略。
 - 用脚本按层数生成再校验括号，避免手写缩进/闭合出错。
+
+### 12.73 变身替换源取自“此卡下方的指示物 / 休息室”（ScryArea + Exchange）
+
+卡文：“【自】变身 你的再演步骤开始时，此卡是【横置】状态的话，你可以从此卡的指示物或自己的休息室中选择1张「X」，【横置】放置到此卡的位置。这样做的话，此卡正面朝上放置到那个角色的下方作为指示物。”（官方手写表 SPY/S106-079，X =「医療事務員 フィオナ」）
+
+```text
+Auto: StartMyEncoreStep
+{
+    If CardPosition Rest
+    {
+        Question Change this card with a "X"?
+        If Yes
+        {
+            TargetSelf
+            IfTarget HasMarker
+            {
+                MultipleChoiceQuestion 从此卡的指示物或自己的休息室中选择1张「X」。|指示物|休息室
+                If Answer 0
+                {
+                    TargetLocation Marker
+                    ChooseCardsFromTargets 0 1 NameEquals X
+                    MoveCard ScryArea
+                    SaveTargets
+                    AddSelfToTargets
+                    Exchange
+                    TargetSelf
+                    MarkerTargetsUnderSavedTarget_FaceUp
+                    LoadTargets
+                    Rest
+                }
+                If Answer 1
+                {
+                    SearchLocationForTargets WaitingRoom 0 1 NameEquals X
+                    SaveTargets
+                    AddSelfToTargets
+                    Exchange
+                    TargetSelf
+                    MarkerTargetsUnderSavedTarget_FaceUp
+                    LoadTargets
+                    Rest
+                }
+            }
+            Else
+            {
+                SearchLocationForTargets WaitingRoom 0 1 NameEquals X
+                SaveTargets
+                AddSelfToTargets
+                Exchange
+                TargetSelf
+                MarkerTargetsUnderSavedTarget_FaceUp
+                LoadTargets
+                Rest
+            }
+        }
+    }
+}
+Text 【自】变身 你的再演步骤开始时，此卡是【横置】状态的话，你可以从此卡的指示物或自己的休息室中选择1张「X」，【横置】放置到此卡的位置。这样做的话，此卡正面朝上放置到那个角色的下方作为指示物。
+```
+
+- **不要用 `Fusion`**：替换源可能是本卡下方的指示物（处于标记状态）。`MoveCard ScryArea` 先把它移出标记区、解除标记从属，之后才能像正常卡牌一样换位。
+- 锚定链：`SaveTargets` 保存新卡 → `AddSelfToTargets` 把此卡加入目标 → `Exchange` 让新卡占据此卡原位、此卡暂入 ScryArea → `TargetSelf` → `MarkerTargetsUnderSavedTarget_FaceUp` 把此卡表侧压到新卡下 → `LoadTargets` 重新选中新卡 → `Rest` 横置。
+- **存在性判断**：先 `TargetSelf; IfTarget HasMarker`；没有指示物时只给休息室分支，避免弹出选不到任何东西的“指示物”选项。
+- **可选性用 `Question`，不用 `Question_Obvious`**：后者对 AI 恒为“是”，玩家未开启“询问可选效果”时也自动“是”，会把卡文的「你可以」默认成发动。
+- `Rest` 前必须先 `LoadTargets`（或显式重新取目标），不要依赖 Exchange 后残留的当前目标。
+- 参考表用 `0 1`（发动后允许选 0 张放弃）；卡文“选择1张”按字面也可写 `1 1`，与参考卡表保持一致即可。
+- 替换源是手牌/卡组等**普通卡**时仍优先 `Fusion`（§12.69），本流程只用于“来源是此卡自身指示物”的情况。
 
 ---
 
@@ -3329,7 +3397,9 @@ Auto: OnAttack
 - [ ] 给其他卡赋予触发图标用 `AddToOtherCardsTriggerIcon`；卡头 `ConditionalTrigger` 只用于此卡自己。
 - [ ] “门潮效果可以选择「X」”用 `Cont: GiveWaitingRoom { If NameEquals X { SelectableWithTriggerIcon Door } }`。
 - [ ] “伤害从卡组底处理”用 `GainSpecialEffect DamageFromTheBottom`。
-- [ ] “放置到此卡的位置，之后此卡作为指示物”用 `Fusion`；自己成为标记的通用写法是 `SaveTargets → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp`。
+- [ ] “放置到此卡的位置，之后此卡作为指示物”且替换源是普通卡（手牌/卡组/休息室）时用 `Fusion`；替换源是**此卡下方的指示物**（变身取自身标记）时不要用 `Fusion`，改用 §12.73 的 `MoveCard ScryArea → SaveTargets → AddSelfToTargets → Exchange → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp → LoadTargets → Rest`；自己成为标记的通用写法仍是 `SaveTargets → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp`。
+- [ ] 变身/替换的来源可能为空（指示物、休息室）时，先用 `TargetSelf; IfTarget HasMarker`（或 `LocationContains`）判断存在性，再决定是否给二选一，避免弹出无效选项。
+- [ ] 可选变身/替换用 `Question`（真实询问）而非 `Question_Obvious`；替换落位后先 `LoadTargets` 再 `Rest`（或 `Stand`），不依赖残留的当前目标。
 - [ ] `MoveToOpenPositionWithOpponent` 不带参数；`Backup N` 的库存费用取卡头 `Cost`（`Cost 0` 的卡助太刀不付库存），特殊费用用 `Act_Backup: N`。
 - [ ] 句首条件（「你的回合中」「这张卡在前列」等）按句号核对过，后续逗号子句没有被错误拍平到条件外。
 - [ ] 套用的宏其主体与自带 `Text` 都与卡文一致，不是只凭宏名匹配（例如 `*RunInFrontOfCharacter` 只适合「空位且正对位有对手」的卡文）。
@@ -3393,6 +3463,9 @@ Auto: OnAttack
 37. **`If Climax <卡名>` 后接条件，`&&&` 与 `&&` 都能解析。** `&&&` 是官方主流写法；不要把 `&&` 当成错误去“修复”，也不要因为 §12.37 的模板改成 `&&&` 就断言旧卡有错。
 38. **“给予这个能力”是递归，层数按舞台人数算。** 满员舞台要 4 次传递（至少 5 层），官方 W125-030 写 6 层；按 6 层写，最深层不要再留 `ChooseCharacterFromTargets`（§12.72）。
 39. **“相同的伤害”不一定可选。** 卡文没有“你可以”时用 `SetXValue LastDamageGiven` + `Burn X`，`*OptionalBurn` 会多出一个询问。
+40. **变身取自身指示物不是 `Fusion`。** 替换源在本卡下方作指示物时，先 `MoveCard ScryArea` 解除标记从属，再 `SaveTargets → AddSelfToTargets → Exchange → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp → LoadTargets → Rest`（§12.73）；直接 `Fusion` 会摆放/归属出错。
+41. **来源二选一前先判存在性。** “从指示物或休息室中选择”先 `TargetSelf; IfTarget HasMarker`：有标记才给“指示物/休息室”二选一，没标记直接搜休息室，避免无效选项。
+42. **可选变身用 `Question` 不用 `Question_Obvious`。** `Question_Obvious` 对 AI 恒为“是”、玩家未开启可选询问时也自动“是”，会把「你可以」变成默认发动；替换落位后先 `LoadTargets` 再 `Rest`，不要依赖残留目标。
 
 ---
 
@@ -3599,7 +3672,7 @@ TCGToolWS 的卡牌 JSON 是“卡库 + 中文效果文本”，不是 CyberWS �
 | `【LINK】` | `Trait1 Link` + `Text` |
 | `【CX联动】` | 卡头 `Combo 高潮名`（多个用 `Combo A|B`）；若文本是“高潮区有 X / X 放置到高潮区”用 `Auto: OnSpecificClimaxPlay X`（或对应时机 + `If Climax X`）；若只是“手牌中的 X 作为费用放置到休息室”则按实际时机 + 费用写，不强制 `If Climax`；**若能力从高潮区选择/互换指定高潮，即使卡文没写“高潮区有”，也要加 `If Climax A\|B` 前置；`Combo` 不替代该条件** |
 | `【反击】` | 事件卡头 `Counter`（角色卡 `【起】【反击】助太刀` 写 `Backup N` 或 `Act_Backup`，**不要**给角色加 `Counter`） |
-| `变身` / `CHANGE` | `Auto: <对应时机>` + `PayCost SendSelf Hand/WaitingRoom` + `SearchLocationForTargets ...` + `Change`（`Change` 把目标放到此卡刚离开的位置） |
+| `变身` / `CHANGE` | `Auto: <对应时机>` + `PayCost SendSelf Hand/WaitingRoom` + `SearchLocationForTargets ...` + `Change`（`Change` 把目标放到此卡刚离开的位置）；替换源是此卡自身指示物时改用 §12.73 的 ScryArea + Exchange 流程 |
 | `SHIFT` | `Auto: Shift { If Compare MyLevel N OrMore { Shift } }` 或宏 `*ClockShift(LEVEL,COLOR)`；与“变身”不同 |
 | 所有区域的此卡获得触发标记 X | 卡头 `ConditionalTrigger <Icon> <条件>`（如 `ConditionalTrigger Choice LocationContains Climax 1 HasTrigger Choice`） |
 | 角色/战斗对手本回合不能再演 | `GainSpecialEffect CannotEncoreThis`（单卡）；不要用玩家级 `BlockEncore`/`BlockOpponentEncore` |
@@ -3621,7 +3694,7 @@ TCGToolWS 的卡牌 JSON 是“卡库 + 中文效果文本”，不是 CyberWS �
 | “执行2次触发判定。执行2次的话，……” | 嵌套 `OnThisTriggerCheck` + `TriggerCheck`（12.65），不是 `DoubleTrigger + TimesPerTurn` |
 | “你其他全部区域的「X」获得触发标记 Y” | `Cont: GiveSelf { TargetLocation Climax; IfTarget HasTrigger Y { AddToOtherCardsTriggerIcon Y NameEquals X } }` |
 | “你 [salvage] 的效果可以选择自己休息室的「X」” | `Cont: GiveWaitingRoom { If NameEquals X { SelectableWithTriggerIcon Door } }` |
-| “放置到此卡的位置。之后，此卡作为指示物” | `Fusion`（一次完成替换 + 自身作指示物）；通用自身作标记用 `SaveTargets → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp` |
+| “放置到此卡的位置。之后，此卡作为指示物” | `Fusion`（一次完成替换 + 自身作指示物；替换源须为普通卡）；通用自身作标记用 `SaveTargets → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp`；替换源是自身指示物时用 §12.73 |
 | `经验` / `EXPERIENCE` | 等级区有这张卡并给效果用 `Cont: LevelGiveAllYourCards` + `InLevel`；普通“经验 N”用 `Compare Experience N OrMore` |
 | `绊` / `BOND` | `With BOND` 条件 / `Bond <卡名>` 动作（或 `*BondDiscard(CARDNAME)` 等宏）；BOND 是标记不是特征 |
 | 0 费手牌使用（弃指定卡） | `HandAction Send 1 WaitingRoom NameEquals <卡名> { TargetSelf; PlaceOnStage False True True False }` + `ActivationRequirement` |
@@ -3695,6 +3768,7 @@ JSON
 
 ### 19.8 数据源仲裁与版本差异
 
+- **一次写对时的本地参考（仅作最后手段）**：用户通常要写的是本地尚不存在的新卡，因此**不要**按卡号/卡名去找同卡或同系列卡表——一般查不到。只有在用户强烈要求一次编写正确、且本指南确实无法保证写法时，才可以把本机 CyberWS 安装目录的 `Weiss Schwarz_Data/StreamingAssets/Cards/**/CardData.txt` 当作**类似效果**的实现参照；这属于兜底手段，不优先考虑，并要控制时间，避免陷入长时间搜索。更推荐直接如实告知用户缺少哪些信息，用户会乐意提供。
 - 同一 ID 同时存在 TCGToolWS JSON 和官方 CyberWS `CardData.txt` 时：**效果语义/原文以 JSON 为准**；官方卡表用于补齐可运行的命令写法（包括指南未收录的 `DamageFromTheBottom`/`Fusion`/`TriggerCheck`/`SelectableWithTriggerIcon`/`AddToOtherCardsTriggerIcon` 等）。卡头数值（name/power/soul/张数/卡号）冲突时逐条记录并报告，按目标卡池要求裁定，不要静默择一。
 - 典型冲突：JSON 与官方卡表卡名/特征/数值/张数不一致；JSON 可能缺 promo/异画，官方表也可能缺新卡或有占位符/笔误（例如旧报告发现过占位符卡名、OCR 错字、ID 错位）。
 - **卡名/特征 OCR 损坏时以 JSON 为准**：实测 W141 参考卡表出现大量 OCR 错字（`アリー`/`マリー`、`ビーチ`/`ピーチ`、`ブラウダ`/`プラウダ`、`黑森峰`/`黒森峰` 等），JSON 日文名更准确。遇到明显 OCR/笔误应保留 JSON 正确写法并在报告中列出，不要机械照抄官方错字；效果规则仍参考官方表。
@@ -3791,7 +3865,8 @@ JSON
 | 给其他卡触发图标 | `Cont: GiveSelf { TargetLocation Climax; IfTarget HasTrigger Y { AddToOtherCardsTriggerIcon Y NameEquals X } }` | 卡头 `ConditionalTrigger` 塞进 `GainEffect` |
 | 扩展潮触发可选范围 | `Cont: GiveWaitingRoom { If NameEquals X { SelectableWithTriggerIcon Door } }` | 只留 Text 或自造命令 |
 | 伤害从卡组底 | `GainSpecialEffect DamageFromTheBottom` | 自造 `DamageFromDeckBottom` / 只留 Text |
-| 融合/自身作指示物 | `Fusion`；通用：`SaveTargets → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp` | `Change` 后再用条件挑人放标记（锚点易错） |
+| 融合/自身作指示物（替换源为普通卡） | `Fusion`；通用：`SaveTargets → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp` | `Change` 后再用条件挑人放标记（锚点易错） |
+| 变身取自身指示物/休息室 | 先 `TargetSelf; IfTarget HasMarker`；`MoveCard ScryArea → SaveTargets → AddSelfToTargets → Exchange → TargetSelf → MarkerTargetsUnderSavedTarget_FaceUp → LoadTargets → Rest`（12.73） | 直接 `Fusion`（替换源是标记时摆放/归属错误）、无条件弹二选一、用 `Question_Obvious` 把「你可以」默认成发动 |
 | `MoveToOpenPositionWithOpponent` | 不带参数 | 传 `True False` 等布尔值 |
 | 助太刀库存费用 | `Backup N` 取卡头 `Cost`（Cost 0 不付库存）；特殊用 `Act_Backup: N` | 一律按 1 库存处理 |
 | 前列位置 | `CenterStage` / `LeftCenterStage` / `MiddleCenterStage` / `RightCenterStage` / `Backstage` / `LeftBackStage` / `RightBackStage` 及 `Opponent*` | 臆造 `FrontRow` / `BackRow` 或只用粗粒度 `Stage` |
@@ -3814,7 +3889,7 @@ JSON
 | 递归“给予这个能力” | 6 层 `GainEffect` 嵌套，最深层只剩 `Burn X`（12.72） | 只写 1–4 层（舞台满员后传不到）；选择后面没有任何动作 |
 | `If Climax` 后接条件 | `If Climax <卡名> &&& StageContains ...`（`&&` 也可解析） | 把官方卡里的 `&&` 当成错误去改 |
 | 两区域卡互换 | 两边取目标后 `SaveTargets`/`AddCurrentToSavedTargets`/`LoadTargets` + `Exchange`；等级↔休息室用 `*ExchangeCardInLevelWithWaitingRoom(A,B)` | 直接 `Exchange` 但目标不足 2 张 |
-| 变身 vs SHIFT | 变身/CHANGE 用 `Change`；SHIFT 用 `Auto: Shift { ... Shift }` / `*ClockShift` | 把“变身”写成 `Auto: Shift` |
+| 变身 vs SHIFT | 变身/CHANGE 用 `Change`（取自身指示物的变身走 12.73）；SHIFT 用 `Auto: Shift { ... Shift }` / `*ClockShift` | 把“变身”写成 `Auto: Shift`；取自身指示物时误用 `Fusion` |
 | 多高潮名 CX 联动 | `Combo A|B` + 实际时机 + 对应费用（如 `Discard 1 NameEquals A|B`） | 把“手牌高潮作为费用”误写成 `If Climax` / `OnSpecificClimaxPlay` |
 | `PlaceOnStage` 任意位置 | `PlaceOnStage False True True False` | 把第一参数 `True`/`False` 语义写反（`True` = 只能空位） |
 | 攻击对手后列 | `GainSpecialEffect CanAttackBackstage` | 留空或只用注释 |
