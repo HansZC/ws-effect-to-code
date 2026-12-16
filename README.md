@@ -93,7 +93,8 @@ python3 mcp_server.py
 ### 注意
 
 - MCP 工具只做字段归一化、查询和校验，不会自动把自然语言效果翻译成 DSL；效果翻译仍需 LLM 或人工按指南完成。
-- 仓库只带 `mde-se45` 的 6 张样例；完整的 TCGToolWS JSON 与 CyberWS 的 `CommonEffects(汉化).txt` 需本地提供。
+- 仓库只带 `mde-se45` 的 6 张样例；完整的 TCGToolWS JSON 需本地提供。
+- 已随附引擎宏库 `assets/CommonEffects.txt`（239 个 `Define:`），校验可直接用 `--common-effects assets/CommonEffects.txt`；速查见 `references/common-effects-index.md`。
 - 需要 Python 3.10+（脚本只用标准库）。
 
 ## 脚本
@@ -101,7 +102,7 @@ python3 mcp_server.py
 ```bash
 python3 scripts/prepare_tcgtoolws.py path/to/mde-se45.json --out worksheet.json
 python3 scripts/validate_carddata.py path/to/CardData.txt \
-  --common-effects path/to/CommonEffects.txt
+  --common-effects assets/CommonEffects.txt
 ```
 
 ## 数据来源

@@ -1,0 +1,3218 @@
+﻿//This will be read by the card library on startup to define some very common effects to make writing cards quicker
+Define: Healer
+	Tag Healer
+	Auto: OnPlay
+	{
+		If Compare CardsInClock 1 OrMore
+		{
+			Question_Obvious 是否将时计区上方1枚卡送入控室?
+			If Yes
+			{
+				Heal
+			}
+		}
+	}
+	Text 【自】此卡从手牌登场时，你可以将自己时计区上方1枚卡送入控室。
+
+Define: 500Assist
+	Cont: Assist
+	{
+		GainPower 500
+	}
+	Text 【永】<b> ASSIST 应援 </b>此卡前列的你的角色力量+500。
+	Tag Backstage
+
+Define: 1000Assist
+	Cont: Assist
+	{
+		GainPower 1000
+	}
+	Text 【永】<b> ASSIST 应援 </b>此卡前列的你的角色力量+1000。
+	Tag Backstage
+Define: 1500Assist
+	Cont: Assist
+	{
+		GainPower 1500
+	}
+	Text 【永】<b> ASSIST 应援 </b>此卡前列的你的角色力量+1500。
+	Tag Backstage
+Define: 2000Assist
+	Cont: Assist
+	{
+		GainPower 2000
+	}
+	Text 【永】<b> ASSIST 应援 </b>此卡前列的你的角色力量+2000。
+	Tag Backstage
+
+Define: MyTurn1000Assist
+	Cont: Assist
+	{
+		If MyTurn
+		{
+			GainPower 1000
+		}
+	}
+	Text 【永】<b> ASSIST 应援 </b>你的回合中，此卡前列的你的角色力量+1000。
+	Tag Backstage
+
+Define: LevelAssist
+	Cont: Assist
+	{
+		SetXValue ThatCardsLevel
+		MultiplyXValue 500
+		GainPower X
+	}
+	Text 【永】<b> ASSIST 应援 </b>此卡前列的你的角色力量+X。X 等于那个角色的等级*500.
+	Tag Backstage
+
+Define: Level0Assist
+	Cont: Assist
+	{
+		If Compare ThatCardsLevel 0 OrLess
+		{
+			GainPower 1000
+		}
+	}
+	Text 【永】<b> ASSIST 应援 </b>此卡前列的你的0级以下的角色力量+1000。
+	Tag Backstage
+
+Define: RedLevel0Bomb
+	Tag Level0Bomb
+	Auto: OnReversed
+	{
+		TargetBattleOpponent
+		IfThatCard Compare ThatCardsLevel 0 OrLess && OnStage && Not CardPosition Reverse
+		{
+			Question 是否将战斗对手倒置?
+			If Yes
+			{
+				Reverse
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的等级在0级以下，你可以将那个角色倒置。
+
+Define: RedLevel1Bomb
+	Tag Level1Bomb
+	Auto: OnReversed
+	{
+		TargetBattleOpponent
+		IfThatCard Compare ThatCardsLevel 1 OrLess && OnStage && Not CardPosition Reverse
+		{
+			Question 是否将战斗对手倒置?
+			If Yes
+			{
+				Reverse
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的等级在1级以下，你可以将那个角色倒置。
+
+Define: RedLevel2Bomb
+	Tag Level2Bomb
+	Auto: OnReversed
+	{
+		TargetBattleOpponent
+		IfThatCard Compare ThatCardsLevel 2 OrLess && OnStage && Not CardPosition Reverse
+		{
+			Question 是否将战斗对手倒置?
+			If Yes
+			{
+				Reverse
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的等级在2级以下，你可以将那个角色倒置。
+
+Define: RedCost0Bomb
+	Tag Cost0Bomb
+	Auto: OnReversed
+	{
+		TargetBattleOpponent
+		IfThatCard Compare ThatCardsCost 0 OrLess && OnStage && Not CardPosition Reverse
+		{
+			Question 是否将战斗对手倒置?
+			If Yes
+			{
+				Reverse
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的费用在0费以下，你可以将那个角色倒置。
+
+Define: RedEarlyPlayBomb
+	Tag EarlyPlayBomb
+	Auto: OnReversed
+	{
+		TargetBattleOpponent
+		SetXValue OpponentsLevel
+		AddToXValue 1
+		IfThatCard Compare ThatCardsLevel X OrMore && OnStage
+		{
+			Question 是否将战斗对手倒置?
+			If Yes
+			{
+				Reverse
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的等级大于对方玩家等级，你可以将那个角色倒置。
+
+
+Define: BlueLevel0Bomb
+	Tag Level0Bomb
+	Auto: OnReversedInBattle
+	{
+		TargetBattleOpponent
+		IfThatCard Compare ThatCardsLevel 0 OrLess && OnStage
+		{
+			Question 是否将战斗对手放到对方卡组底?
+			If Yes
+			{
+				MoveCardToBottom OpponentDeck
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的等级在0级以下，你可以将那个角色放到对方卡组底。
+
+Define: BlueLevel1Bomb
+	Tag Level1Bomb
+	Auto: OnReversedInBattle
+	{
+		TargetBattleOpponent
+		IfThatCard Compare ThatCardsLevel 1 OrLess && OnStage
+		{
+			Question 是否将战斗对手放到对方卡组底?
+			If Yes
+			{
+				MoveCardToBottom OpponentDeck
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的等级在1级以下，你可以将那个角色放到对方卡组底。
+
+Define: BlueLevel2Bomb
+	Tag Level2Bomb
+	Auto: OnReversedInBattle
+	{
+		TargetBattleOpponent
+		IfThatCard Compare ThatCardsLevel 2 OrLess && OnStage
+		{
+			Question 是否将战斗对手放到对方卡组底?
+			If Yes
+			{
+				MoveCardToBottom OpponentDeck
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的等级在2级以下，你可以将那个角色放到对方卡组底。
+
+Define: BlueCost0Bomb
+	Tag Cost0Bomb
+	Auto: OnReversedInBattle
+	{
+		TargetBattleOpponent
+		IfThatCard Compare ThatCardsCost 0 OrLess && OnStage
+		{
+			Question 是否将战斗对手放到对方卡组底?
+			If Yes
+			{
+				MoveCardToBottom OpponentDeck
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的费用在0费以下，你可以将那个角色放到对方卡组底。
+
+Define: BlueEarlyPlayBomb
+	Tag EarlyPlayBomb
+	Auto: OnReversedInBattle
+	{
+		TargetBattleOpponent
+		SetXValue OpponentsLevel
+		AddToXValue 1
+		IfThatCard Compare ThatCardsLevel X OrMore && OnStage
+		{
+			Question 是否将战斗对手放到对方卡组底?
+			If Yes
+			{
+				MoveCardToBottom OpponentDeck
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的等级大于对方玩家等级，你可以将那个角色放到对方卡组底。
+
+
+
+Define: YellowLevel0Bomb
+	Tag Level0Bomb
+	Auto: OnReversed
+	{
+		TargetBattleOpponent
+		IfThatCard Compare ThatCardsLevel 0 OrLess && OnStage
+		{
+			Question 是否将战斗对手放到对方库存区?
+			If Yes
+			{
+				MoveCard OpponentStock
+				TargetBottom OpponentStock 1
+				MoveCard OpponentWaitingRoom
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的等级在0级以下，你可以将那个角色放到对方库存区上方，这样做的话，将对方库存区最下方1枚卡送入控室。
+	
+Define: YellowLevel1Bomb
+	Tag Level1Bomb
+	Auto: OnReversed
+	{
+		TargetBattleOpponent
+		IfThatCard Compare ThatCardsLevel 1 OrLess && OnStage
+		{
+			Question 是否将战斗对手放到对方库存区?
+			If Yes
+			{
+				MoveCard OpponentStock
+				TargetBottom OpponentStock 1
+				MoveCard OpponentWaitingRoom
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的等级在1级以下，你可以将那个角色放到对方库存区上方，这样做的话，将对方库存区最下方1枚卡送入控室。
+
+Define: YellowLevel2Bomb
+	Tag Level2Bomb
+	Auto: OnReversed
+	{
+		TargetBattleOpponent
+		IfThatCard Compare ThatCardsLevel 2 OrLess && OnStage
+		{
+			Question 是否将战斗对手放到对方库存区?
+			If Yes
+			{
+				MoveCard OpponentStock
+				TargetBottom OpponentStock 1
+				MoveCard OpponentWaitingRoom
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的等级在2级以下，你可以将那个角色放到对方库存区上方，这样做的话，将对方库存区最下方1枚卡送入控室。
+	
+Define: YellowCost0Bomb
+	Tag Cost0Bomb
+	Auto: OnReversed
+	{
+		TargetBattleOpponent
+		IfThatCard Compare ThatCardsCost 0 OrLess && OnStage
+		{
+			Question 是否将战斗对手放到对方库存区?
+			If Yes
+			{
+				MoveCard OpponentStock
+				TargetBottom OpponentStock 1
+				MoveCard OpponentWaitingRoom
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的费用在0费以下，你可以将那个角色放到对方库存区上方，这样做的话，将对方库存区最下方1枚卡送入控室。
+	
+Define: YellowEarlyPlayBomb
+	Tag EarlyPlayBomb
+	Auto: OnReversed
+	{
+		TargetBattleOpponent
+		SetXValue OpponentsLevel
+		AddToXValue 1
+		IfThatCard Compare ThatCardsLevel X OrMore && OnStage
+		{
+			Question 是否将战斗对手放到对方库存区?
+			If Yes
+			{
+				MoveCard OpponentStock
+				TargetBottom OpponentStock 1
+				MoveCard OpponentWaitingRoom
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的等级大于对方玩家等级，你可以将那个角色放到对方库存区上方，这样做的话，将对方库存区最下方1枚卡送入控室。
+		
+
+Define: GreenLevel0Bomb
+	Tag Level0Bomb
+	Auto: OnReversed
+	{
+		TargetLocation OpponentClock
+		If HasTarget
+		{
+			TargetBattleOpponent
+			IfThatCard Compare ThatCardsLevel 0 OrLess && OnStage
+			{
+				Question 是否将对方时计区上方的卡送控，随后将战斗对手放到对方时计区?
+				If Yes
+				{
+					TargetTop OpponentClock 1
+					MoveCard OpponentWaitingRoom
+					TargetBattleOpponent
+					MoveCard OpponentClock
+				}
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的等级在0级以下，你可以将对方时计区上方1枚卡送入对方控室，这样做的话，将那张卡放到对方时计区上方。
+	
+Define: GreenLevel1Bomb
+	Tag Level1Bomb
+	Auto: OnReversed
+	{
+		TargetLocation OpponentClock
+		If HasTarget
+		{
+			TargetBattleOpponent
+			IfThatCard Compare ThatCardsLevel 1 OrLess && OnStage
+			{
+				Question 是否将对方时计区上方的卡送控，随后将战斗对手放到对方时计区??
+				If Yes
+				{
+					TargetTop OpponentClock 1
+					MoveCard OpponentWaitingRoom
+					TargetBattleOpponent
+					MoveCard OpponentClock
+				}
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的等级在1级以下，你可以将对方时计区上方1枚卡送入对方控室，这样做的话，将那张卡放到对方时计区上方。
+	
+	
+Define: GreenLevel2Bomb
+	Tag Level2Bomb
+	Auto: OnReversed
+	{
+		TargetLocation OpponentClock
+		If HasTarget
+		{
+			TargetBattleOpponent
+			IfThatCard Compare ThatCardsLevel 2 OrLess && OnStage
+			{
+				Question 是否将对方时计区上方的卡送控，随后将战斗对手放到对方时计区??
+				If Yes
+				{
+					TargetTop OpponentClock 1
+					MoveCard OpponentWaitingRoom
+					TargetBattleOpponent
+					MoveCard OpponentClock
+				}
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的等级在2级以下，你可以将对方时计区上方1枚卡送入对方控室，这样做的话，将那张卡放到对方时计区上方。
+
+Define: GreenCost0Bomb
+	Tag Cost0Bomb
+	Auto: OnReversed
+	{
+		TargetLocation OpponentClock
+		If HasTarget
+		{
+			TargetBattleOpponent
+			IfThatCard Compare ThatCardsCost 0 OrLess && OnStage
+			{
+				Question 是否将对方时计区上方的卡送控，随后将战斗对手放到对方时计区??
+				If Yes
+				{
+					TargetTop OpponentClock 1
+					MoveCard OpponentWaitingRoom
+					TargetBattleOpponent
+					MoveCard OpponentClock
+				}
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的费用在0费以下，你可以将对方时计区上方1枚卡送入对方控室，这样做的话，将那张卡放到对方时计区上方。
+	
+Define: GreenEarlyPlayBomb
+	Tag EarlyPlayBomb
+	Auto: OnReversed
+	{
+		If Compare CardsInOpponentsClock 1 OrMore
+		{
+			TargetBattleOpponent
+			IfTarget Compare ThatCardsLevel OpponentsLevel GreaterThan && OnStage
+			{
+				Question 是否将对方时计区上方的卡送控，随后将战斗对手放到对方时计区??
+				If Yes
+				{
+					TargetTop OpponentClock 1
+					MoveCard OpponentWaitingRoom
+					TargetBattleOpponent
+					MoveCard OpponentClock
+				}
+			}
+		}
+	}
+	Text 【自】此卡倒置时，如果战斗对手的等级大于对方玩家等级，你可以将对方时计区上方1枚卡送入对方控室，这样做的话，将那张卡放到对方时计区上方。
+
+
+	
+
+Define: HandEncore
+Auto: Encore Discard 1 IsCharacter
+{
+}
+Text 【自】 ENCORE 再演 [将手牌1枚角色卡送入控室]
+Tag Encore
+
+Define: HandEncoreTrait(TRAITLIST)
+Auto: Encore Discard 1 IsCharacter && HasTrait TRAITLIST
+{
+}
+Text 【自】 ENCORE 再演 [将手牌1枚 $TRAITLIST 的角色卡送入控室]
+Tag Encore
+
+Define: ClockEncore
+Auto: Encore Clock
+{
+}
+Text 【自】 ENCORE 再演 [将自己卡组上方1枚卡放入时计区]
+Tag Encore
+
+Define: Scry_Bottom
+	PeekTop Deck
+	AIChoice Scry
+	Question 是否将此卡放到卡组底? (选择 否 此卡将放回卡组顶)
+	If Yes
+	{
+		MoveCardToBottom Deck
+	}
+	If No
+	{
+		EndPeek Deck
+	}
+
+Define: ScryToBottom
+	PeekTop Deck
+	AIChoice Scry
+	Question 是否将此卡放到卡组底? (选择 否 此卡将放在卡组顶)
+	If Yes
+	{
+		MoveCardToBottom Deck
+	}
+	If No
+	{
+		EndPeek Deck
+	}
+
+Define: Scry
+	PeekTop Deck
+	AIChoice Scry
+	Question 是否将此卡送入控室? (选择 否 此卡将放在卡组顶)
+	If Yes
+	{
+		MoveCard WaitingRoom
+	}
+	If No
+	{
+		EndPeek Deck
+	}
+	
+Define: ScryOnPlay
+	Auto: OnPlay
+	{
+		PeekTop Deck
+		AIChoice Scry
+		Question 是否将此卡送入控室? (选择 否 此卡将放在卡组顶)
+		If Yes
+		{
+			MoveCard WaitingRoom
+		}
+		If No
+		{
+			EndPeek Deck
+		}
+	}
+	Text 【自】此卡从手牌登场时，你检视自己卡组上方1枚卡，将那张卡放在卡组顶或送入控室。
+
+Define: OnPlayScry
+	Auto: OnPlay
+	{
+		PeekTop Deck
+		AIChoice Scry
+		Question 是否将此卡送入控室? (选择 否 此卡将放在卡组顶)
+		If Yes
+		{
+			MoveCard WaitingRoom
+		}
+		If No
+		{
+			EndPeek Deck
+		}
+	}
+	Text 【自】此卡从手牌登场时，你检视自己卡组上方1枚卡，将那张卡放在卡组顶或送入控室。
+
+
+Define: ScryToBottomOnPlay
+	Auto: OnPlay
+	{
+		PeekTop Deck
+		AIChoice Scry
+		Question 是否将此卡放到卡组底? (选择 否 此卡将放在卡组顶)
+		If Yes
+		{
+			MoveCardToBottom Deck
+		}
+		If No
+		{
+			EndPeek Deck
+		}
+	}
+	Text 【自】此卡从手牌登场时，你检视自己卡组上方1枚卡，将那张卡放在卡组顶或卡组底。
+
+Define: OnPlayScryToBottom
+	Auto: OnPlay
+	{
+		PeekTop Deck
+		AIChoice Scry
+		Question 是否将此卡放到卡组底? (选择 否 此卡将放在卡组顶)
+		If Yes
+		{
+			MoveCardToBottom Deck
+		}
+		If No
+		{
+			EndPeek Deck
+		}
+	}
+	Text 【自】此卡从手牌登场时，你检视自己卡组上方1枚卡，将那张卡放在卡组顶或卡组底。
+
+
+	
+Define: DrawClimax
+	Trigger DoubleSoul
+	Tag Climax_1_2K1
+	Auto: OnPlay
+	{
+		DrawCard
+		AIChoice GainPower 2000
+		TargetLocation Stage
+		ChooseCharacterFromTargets 选择1个角色力量 +2000，魂值 +1 
+		GainPower 2000
+		GainSoul 1
+	}
+	Text 【自】此卡从手牌放到CX区时，抽1枚卡，选择1个你的角色，直到回合结束，力量 +2000，魂值 +1。
+	
+Define: OldStockSoulClimax
+	Trigger DoubleSoul
+	Tag Climax_OldStockSoul
+	Auto: OnPlay
+	{
+		TargetTop Deck 1
+		MoveCard Stock
+		TargetLocation Stage
+		GainSoul 1
+	}
+	Text 【自】此卡从手牌放到CX区时，将自己卡组上方1枚卡放到库存区，这个回合，你所有的角色魂值 +1 。
+
+Define: OldStockSoul
+	Trigger DoubleSoul
+	Tag Climax_OldStockSoul
+	Auto: OnPlay
+	{
+		TargetTop Deck 1
+		MoveCard Stock
+		TargetLocation Stage
+		GainSoul 1
+	}
+	Text 【自】此卡从手牌放到CX区时，将自己卡组上方1枚卡放到库存区，这个回合，你所有的角色魂值 +1 。
+
+Define: RedStockSoul
+	Color R
+	Trigger DoubleSoul
+	Auto: OnPlay
+	{
+		AIChoice RemoveFromWaitingRoom
+		SearchWaitingRoomForTarget ColorIs Red
+		MoveCard Stock
+		TargetLocation Stage
+		GainSoul 1
+	}
+	Text 【自】此卡从手牌放到CX区时，选择你控室最多1枚红色的卡放到库存区，这个回合，你所有的角色魂值 +1 。
+
+Define: YellowStockSoul
+	Color Y
+	Trigger DoubleSoul
+	Auto: OnPlay
+	{
+		AIChoice RemoveFromWaitingRoom
+		SearchWaitingRoomForTarget ColorIs Yellow
+		MoveCard Stock
+		TargetLocation Stage
+		GainSoul 1
+	}
+	Text 【自】此卡从手牌放到CX区时，选择你控室最多1枚黄色的卡放到库存区，这个回合，你所有的角色魂值 +1 。
+
+Define: BlueStockSoul
+	Color B
+	Trigger DoubleSoul
+	Auto: OnPlay
+	{
+		AIChoice RemoveFromWaitingRoom
+		SearchWaitingRoomForTarget ColorIs Blue
+		MoveCard Stock
+		TargetLocation Stage
+		GainSoul 1
+	}
+	Text 【自】此卡从手牌放到CX区时，选择你控室最多1枚蓝色的卡放到库存区，这个回合，你所有的角色魂值 +1 。
+
+Define: GreenStockSoul
+	Color G
+	Trigger DoubleSoul
+	Auto: OnPlay
+	{
+		AIChoice RemoveFromWaitingRoom
+		SearchWaitingRoomForTarget ColorIs Green
+		MoveCard Stock
+		TargetLocation Stage
+		GainSoul 1
+	}
+	Text 【自】此卡从手牌放到CX区时，选择你控室最多1枚绿色的卡放到库存区，这个回合，你所有的角色魂值 +1 。
+	
+
+Define: 2SoulClimax
+	Trigger DoubleSoul
+	Tag Climax_2Soul
+	Cont: GiveAll
+	{
+		GainSoul 2
+	}
+	Text 【永】你所有的角色魂值 +2 。
+		
+
+Define: 1K1Climax
+	Tag Climax_All_1K1
+	Trigger DoubleSoul
+	Cont: GiveAll
+	{
+		GainPower 1000
+		GainSoul 1
+	}
+	Text 【永】你所有的角色力量 +1000，魂值 +1 。
+
+Define: BookClimax
+	Color B
+	Trigger Book
+	Tag Climax_All_1K1
+	Cont: GiveAll
+	{
+		GainPower 1000
+		GainSoul 1
+	}
+	Text 此卡被触发时，抽最多1枚卡。
+	Text 【永】你所有的角色力量 +1000，魂值 +1 。
+
+Define: GateClimax
+	Color B
+	Trigger Gate
+	Tag Climax_All_1K1
+	Cont: GiveAll
+	{
+		GainPower 1000
+		GainSoul 1
+	}
+	Text 此卡被触发时，选择你控室最多1枚CX卡，返回手牌。
+	Text 【永】你所有的角色力量 +1000，魂值 +1 。
+
+Define: BagClimax
+	Color G
+	Trigger Bag
+	Tag Climax_All_1K1
+	Cont: GiveAll
+	{
+		GainPower 1000
+		GainSoul 1
+	}
+	Text 此卡被触发时，你可以将自己卡组上方1枚卡放到库存区。
+	Text 【永】你所有的角色力量 +1000，魂值 +1 。
+	
+Define: BarClimax
+	Color G
+	Trigger Bar
+	Tag Climax_All_1K1
+	Cont: GiveAll
+	{
+		GainPower 1000
+		GainSoul 1
+	}
+	Text 此卡被触发时，你将此卡返回手牌。你可以将自己卡组上方1枚卡放到库存区。
+	Text 【永】你所有的角色力量 +1000，魂值 +1 。
+	
+Define: ShotClimax
+	Color Y
+	Trigger Shot
+	Tag Climax_All_1K1
+	Cont: GiveAll
+	{
+		GainPower 1000
+		GainSoul 1
+	}
+	Text 此卡被触发时，本回合中，现在的攻击角色的下一次伤害被取消时，给对手1点伤害。
+	Text 【永】你所有的角色力量 +1000，魂值 +1 。
+	
+Define: WindClimax
+	Color Y
+	Trigger Wind
+	Tag Climax_All_1K1
+	Cont: GiveAll
+	{
+		GainPower 1000
+		GainSoul 1
+	}
+	Text 此卡被触发时，选择最多1个对方的角色，返回对方手牌。
+	Text 【永】你所有的角色力量 +1000，魂值 +1 。
+
+Define: DoorClimax
+	Color R
+	Trigger Door
+	Tag Climax_All_1K1
+	Cont: GiveAll
+	{
+		GainPower 1000
+		GainSoul 1
+	}
+	Text 此卡被触发时，选择你控室最多1个角色，返回手牌。
+	Text 【永】你所有的角色力量 +1000，魂值 +1 。
+	
+Define: StandbyClimax
+	Color R
+	Trigger Standby
+	Tag Climax_Standby
+	Auto: OnPlay
+	{
+		SetXValue MyLevel
+		AddToXValue 1
+		AIChoice PlaceOnStageRested
+		SearchLocationForTargets WaitingRoom 0 1 IsCharacter && Compare ThatCardsLevel X OrLess
+		If HasTarget
+		{
+			PlaceOnStage false true true true
+		}
+	}
+	Text Standby: 此卡被触发时，选择你控室最多1张等级在自己玩家等级+1以下的角色卡，横置放到舞台任意位置。
+	Text Standby: 【自】此卡从手牌放到CX区时，执行此卡的触发效果。
+
+Define: ChoiceClimax
+	Color Y
+	Trigger Choice
+	Tag Climax_All_1K1
+	Cont: GiveAll
+	{
+		GainPower 1000
+		GainSoul 1
+	}
+	Text 此卡被触发时，选择你控室最多1张触发标记有魂标的角色卡返回手牌或放到库存区。
+	Text 【永】你所有的角色力量 +1000，魂值 +1 。
+
+Define: Draw3SoulClimax
+	Trigger DoubleSoul
+	Auto: OnPlay
+	{
+		DrawCard
+		AIChoice GainSoul 3
+		Message Choose a character to get +3 soul.
+		AIChoice GainSoul 3
+		ChooseCharacter InLocation Stage
+		GainSoul 3
+	}
+	Text 【自】此卡从手牌放到CX区时，抽1枚卡，选择1个你的角色，这个回合，魂值 +3 。	
+
+Define: 2K1Climax
+	Trigger DoubleSoul
+	Auto: OnPlay
+	{
+		AIChoice GainPower 2000
+		Message Choose 2 characters to give +2000 power and +1 soul.
+		ChooseMultipleCharacters 0 2 InLocation Stage
+		GainPower 2000
+		GainSoul 1
+	}
+	Text 【自】此卡从手牌放到CX区时，选择最多2个你的角色，这个回合，力量 +2000 ，魂值 +1 。
+
+Define: 2K2Climax(COLOR)
+	Trigger DoubleSoul
+	Auto: OnPlay
+	{
+		AIChoice GainPower 2000
+		Message Choose 2 characters to give +2000 power and +2 soul.
+		ChooseMultipleCharacters 0 2 InLocation Stage && IsColor COLOR
+		GainPower 2000
+		GainSoul 2
+	}
+	Text 【自】此卡从手牌放到CX区时，选择最多2个你 COLOR 的角色，这个回合，力量 +2000 ，魂值 +2 。
+
+Define: 3K1Climax(COLOR)
+	Trigger DoubleSoul
+	Auto: OnPlay
+	{
+		AIChoice GainPower 3000
+		Message Choose 2 characters to give +3000 power and +1 soul.
+		ChooseMultipleCharacters 0 2 InLocation Stage && IsColor COLOR
+		GainPower 3000
+		GainSoul 1
+	}
+	Text 【自】此卡从手牌放到CX区时，选择最多2个你 COLOR 的角色，这个回合，力量 +3000 ，魂值 +1 。
+
+Define: LightBulbClimax(COLOR)
+	Color COLOR
+	Trigger LightBulb
+	Tag Climax_All_1K1
+	Cont: GiveAll
+	{
+		GainPower 1000
+		GainSoul 1
+	}
+	Text 【永】你所有角色攻击力+1000，灵魂值+1
+	Text 【自】这张卡被触发时，将这张卡送去控室，你看自己卡组顶至多2张卡，选择1张卡放置到费用区，其余的卡加入手牌。
+
+Define: TelescopeClimax(COLOR)
+	Color COLOR
+	Trigger Telescope
+	Tag Climax_All_1K1
+	Cont: GiveAll
+	{
+		GainPower 1000
+		GainSoul 1
+	}
+	Text 【永】你所有角色攻击力+1000，灵魂值+1。
+	Text 【自】这张卡被触发时，你看自己卡组顶至多3张卡，选择至多1张角色加入手牌，其他卡放入休息室。
+
+Define: FocusClimax
+	Trigger Focus
+	Color Y
+	Cont: GiveAll
+    {
+        GainPower 1000
+        GainSoul 1
+    }
+    Text 此卡被触发时，选择你控室最多1个事件或0费以下的角色，返回手牌。
+    Text 【永】你所有的角色力量 +1000，魂值 +1 。
+
+Define: ContForEachOtherTrait(POWER,LIST_TRAIT)
+	Cont: GiveSelf
+	{
+		SetXToNumberOfCharacters Other && HasTrait LIST_TRAIT
+		MultiplyXValue POWER
+		GainPower X
+	}
+	Text 【永】你其他的 $LIST_TRAIT 的角色每有1个，此卡力量 +POWER 。
+
+Define: GainPowerForEachOther(POWER,LIST_TRAIT)
+	Cont: GiveSelf
+	{
+		SetXToNumberOfCharacters Other && HasTrait LIST_TRAIT
+		MultiplyXValue POWER
+		GainPower X
+	}
+	Text 【永】你其他的 $LIST_TRAIT 的角色每有1个，此卡力量 +POWER 。
+	
+
+Define: ClimaxPhaseCheckTopRestIfClimax
+	Auto: StartClimaxPhase
+	{
+		TargetTop Deck 1
+		Reveal
+		IfThatCard IsClimax
+		{
+			TargetSelf
+			Rest
+		}
+	}
+	Text 【自】你的CX阶段开始时，公开你卡组上方1枚卡，如果公开的卡是CX卡，此卡横置。
+	
+Define: ClimaxPhaseCheckTopTributeOtherIfClimax
+	Auto: StartClimaxPhase
+	{
+		TargetTop Deck 1
+		Reveal
+		IfThatCard IsClimax
+		{
+			TargetLocation Stage
+			NarrowTargets Other
+			If HasTarget
+			{
+				Message 选择1个其他角色送控
+				ChooseCharacterFromTargets
+				MoveCard WaitingRoom
+			}
+		}
+	}
+	Text 【自】你的CX阶段开始时，公开你卡组上方1枚卡，如果那张卡是CX卡，选择你其他的1个角色，送入控室。
+
+Define: OnPlayCheckTopRestIfClimax
+	Auto: OnPlay
+	{
+		TargetTop Deck 1
+		Reveal
+		IfThatCard IsClimax
+		{
+			TargetSelf
+			Rest
+		}
+	}
+	Text 【自】此卡从手牌登场时，公开你卡组上方1枚卡，如果那张卡是CX卡，横置此卡。
+
+Define: Bond1(CARDNAME)
+	Auto: OnPlayedNormally
+	{
+		PayCost 1
+		{
+			Bond CARDNAME
+		}
+	}
+	Text 【自】 BOND/ <b>绊「CARDNAME」 </b>[(1)] (此卡打出登场时，你可以支付费用。支付的话，选择你控室1个「CARDNAME」，返回手牌)
+	
+Define: BondClock(CARDNAME)
+	Auto: OnPlayedNormally
+	{
+		PayCost Clock
+		{
+			Bond CARDNAME
+		}
+	}
+	Text 【自】 BOND/ <b>绊「CARDNAME」 </b>[将卡组上方1枚卡放到时计区] (此卡打出登场时，你可以支付费用。支付的话，选择你控室1个「CARDNAME」，返回手牌)
+	
+Define: BondDiscard(CARDNAME)
+	Auto: OnPlayedNormally
+	{
+		PayCost Discard 1 Any
+		{
+			Bond CARDNAME
+		}
+	}
+	Text 【自】 BOND/ <b>绊「CARDNAME」 </b>[手牌1枚卡送入控室] (此卡打出登场时，你可以支付费用。支付的话，选择你控室1个「CARDNAME」，返回手牌)
+
+Define: Revenge(POWER)
+	Auto: OnOtherReversed
+	{
+		TargetLocation Stage
+		AIChoice GainPower POWER
+		ChooseCharacterFromTargets
+		GainPower POWER
+	}
+	Text 【自】你其他的角色发生倒置时，选择1个你的角色，本回合内，力量 +POWER 。
+
+Define: RevengeTrait(POWER,TRAITLIST)
+	Auto: OnOtherReversed
+	{
+		TargetLocation Stage
+		NarrowTargets HasTrait TRAITLIST
+		AIChoice GainPower POWER
+		ChooseCharacterFromTargets
+		GainPower POWER
+	}
+	Text 【自】你其他的角色发生倒置时，选择1个你的 $TRAITLIST 的角色，本回合内，力量 +POWER 。
+
+Define: PowerInMiddle(POWER)
+	Cont: GiveSelf
+	{
+		If InLocation MiddleCenterStage
+		{
+			GainPower POWER
+		}
+	}
+	Text 【永】如果此卡在你的前列中央位置，此卡力量 +POWER 。
+	
+Define: ChangeWaitingRoom(TARGETNAME)
+	AIChoice Random
+	Message 选择控室1个人放到场上
+	SearchLocationForTargets WaitingRoom 1 1 NameEquals TARGETNAME
+	Change
+
+Define: DropSearch(TRAITLIST)
+	Auto: OnPlay
+	{
+		PayCost 1 Discard 1 Any
+		{
+			SearchDeck HasTrait TRAITLIST
+		}
+	}
+	Text 【自】[(1) 将手牌1枚卡送入控室] 此卡从手牌登场时，你可以支付费用。支付的话，检索你的卡组，选择最多1个 $TRAITLIST 角色，加入手牌。
+
+Define: OptionalDraw
+	Question_Obvious 是否抽1枚卡?
+	If Yes
+	{
+		DrawCard
+	}
+
+Define: OptionalDrawDiscard
+	Question 是否抽1丢1?
+	If Yes
+	{
+		DrawCard
+		Discard 1 Any
+	}
+	
+Define: ScryWhenAttacked
+	Auto: OnFrontalAttacked
+	{
+		Peek Deck 1
+		Question 是否将此卡送入控室 (选择 否  则放回卡组上方)
+		If Yes
+		{
+			MoveCard WaitingRoom
+		}
+		If No
+		{
+			EndPeek Deck
+		}
+	}
+	Text 【自】此卡被正面攻击时，检视你卡组上方1枚卡，将那张卡放回卡组上方或送入控室。
+	
+Define: GivePowerOnAct(POWER,TIMESPERTURN)
+	Auto: OnUseAct
+	{
+		TargetLocation Stage
+		AIChoice GainPower POWER
+		ChooseCharacterFromTargets
+		GainPower POWER
+	}
+	TimesPerTurn TIMESPERTURN
+	Text 【自】这个能力一回合触发 TIMESPERTURN 次。你使用【起】效果时，选择1个你的角色，本回合内，那个角色力量 +POWER 。
+
+Define: OnActGivePower(POWER,TIMESPERTURN)
+	Auto: OnUseAct
+	{
+		TargetLocation Stage
+		AIChoice GainPower POWER
+		ChooseCharacterFromTargets
+		GainPower POWER
+	}
+	TimesPerTurn TIMESPERTURN
+	Text 【自】这个能力一回合触发 TIMESPERTURN 次。你使用【起】效果时，选择1个你的角色，本回合内，那个角色力量 +POWER 。
+	
+
+Define: SearchDeckToPlaceOnStage(REQUIREMENT, RESTED)
+	AIChoice PlaceOnStageStanding
+	Message 选择1个角色放到舞台
+	SearchLocationForTargets Deck 0 1 REQUIREMENT
+	RevealTargets
+	PlaceOnStage False True True RESTED
+	ShuffleLocation Deck
+	
+
+Define: PowerOnMyTurn(POWER)
+	Cont: GiveSelf
+	{
+		If MyTurn
+		{
+			GainPower POWER
+		}
+	}
+	Text 【永】你的回合内，此卡力量 +POWER 。
+	
+Define: GiveOthersPowerOnMyTurn(POWER)
+	Cont: GiveAll
+	{
+		If MyTurn && Other
+		{
+			GainPower POWER
+		}
+	}
+	Text 【永】你的回合内，你所有其他的角色力量 +POWER 。
+	
+Define: MoveOtherToBackstageOnReverse
+	Auto: OnOpponentReverse
+	{
+		TargetLocation Stage
+		NarrowTargets Other
+		AIChoice RestAndMoveToBackstage
+		ChooseCharacterFromTargets 选择1个角色横置并移动至后列
+		Rest
+		If HasTarget
+		{
+			MoveToOpenPosition False True
+		}
+	}
+	Text 【自】此卡的战斗对手发生倒置时，选择1个你其他的角色，横置并移动至后列。
+
+Define: MoveOtherWithTraitToBackstageOnReverse(TRAITLIST)
+	Auto: OnOpponentReverse
+	{
+		TargetLocation Stage
+		NarrowTargets Other && HasTrait TRAITLIST
+		AIChoice RestAndMoveToBackstage
+		ChooseCharacterFromTargets 选择1个角色横置并移动至后列
+		Rest
+		If HasTarget
+		{
+			MoveToOpenPosition False True
+		}
+	}
+	Text 【自】此卡的战斗对手发生倒置时，选择1个你其他的 $TRAITLIST 角色，横置并移动至后列。
+
+Define: CleanCut(TRAITLIST)
+	Auto: OnOpponentReverse
+	{
+		TargetLocation Stage
+		NarrowTargets Other && HasTrait TRAITLIST
+		AIChoice RestAndMoveToBackstage
+		ChooseCharacterFromTargets 选择1个角色横置并移动至后列
+		Rest
+		If HasTarget
+		{
+			MoveToOpenPosition False True
+		}
+	}
+	Text 【自】此卡的战斗对手发生倒置时，选择1个你其他的 $TRAITLIST 角色，横置并移动至后列。
+
+
+Define: OptionalBlindStock
+	Question_Obvious 是否将卡组上方1枚卡放到库存区?
+	If Yes
+	{
+		BlindStock
+	}
+	
+Define: DrawBrainstorm
+	Brainstorm 4
+	PerClimax
+	{
+		Question_Obvious 是否抽1枚卡?
+		If Yes
+		{
+			DrawCard
+		}
+	}
+
+
+Define: Act1RestSelfDrawBrainstorm
+	Act: 1 RestSelf
+	{
+		Brainstorm 4
+		PerClimax
+		{
+			Question_Obvious 是否抽1枚卡?
+			If Yes
+			{
+				DrawCard
+			}
+		}
+	}
+	Text 【起】 BRAINSTORM 集中[(1) 横置此卡] 将你卡组上方4枚卡翻入控室，其中每有1枚CX卡，你抽至多1枚卡。
+	
+Define: ShuffleOpponentClimax
+	//Option to choose a climax in your opponent's waiting room and shuffle it into the deck. Keeps it targeted so you can tell if it was successful
+	TargetLocation OpponentWaitingRoom
+	NarrowTargets IsClimax
+	If HasTarget
+	{
+		Question 是否将对方控室1枚CX卡洗回对方卡组?
+		If Yes
+		{
+			TargetLocation OpponentWaitingRoom
+			AIChoice Random
+			ChooseCardsFromTargets 1 1 IsClimax
+			MoveCard OpponentDeck
+			ShuffleLocation OpponentDeck
+		}
+		Else
+		{
+			ClearTargets
+		}
+	}
+	
+Define: ShuffleOpponentClimax_Required
+	//Option to choose a climax in your opponent's waiting room and shuffle it into the deck. Keeps it targeted so you can tell if it was successful
+	TargetLocation OpponentWaitingRoom
+	NarrowTargets IsClimax
+	If HasTarget
+	{
+		TargetLocation OpponentWaitingRoom
+		AIChoice Random
+		ChooseCardsFromTargets 1 1 IsClimax
+		MoveCard OpponentDeck
+		ShuffleLocation OpponentDeck
+	}
+	
+Define: Check5Add1(TRAITLIST)
+	RevealUpTo Deck 5
+	AIChoice AddToHand
+	ChooseCardsFromTargets 0 1 HasTrait TRAITLIST && IsCharacter
+	RevealTargets
+	MoveCard Hand
+	PutTheRestIntoTheWaitingRoom
+	
+Define: Check4Add1(TRAITLIST)
+	RevealUpTo Deck 4
+	AIChoice AddToHand
+	ChooseCardsFromTargets 0 1 HasTrait TRAITLIST && IsCharacter
+	RevealTargets
+	MoveCard Hand
+	PutTheRestIntoTheWaitingRoom
+	
+Define: Check3Add1(TRAITLIST)
+	RevealUpTo Deck 3
+	AIChoice AddToHand
+	ChooseCardsFromTargets 0 1 HasTrait TRAITLIST && IsCharacter
+	RevealTargets
+	MoveCard Hand
+	PutTheRestIntoTheWaitingRoom
+	
+Define: Check2Add1(TRAITLIST)
+	RevealUpTo Deck 2
+	AIChoice AddToHand
+	ChooseCardsFromTargets 0 1 HasTrait TRAITLIST && IsCharacter
+	RevealTargets
+	MoveCard Hand
+	PutTheRestIntoTheWaitingRoom
+	
+Define: Check4Add1Level1OrHigher
+	RevealUpTo Deck 4
+	AIChoice AddToHand
+	ChooseCardsFromTargets 0 1 Compare ThatCardsLevel 1 OrMore
+	RevealTargets
+	MoveCard Hand
+	PutTheRestIntoTheWaitingRoom
+	
+Define: WhenOtherAttackedSacrificeToGivePower(POWER, TRAITLIST)
+	Auto: OnOtherFrontalAttacked
+	{
+		IfOther HasTrait TRAITLIST
+		{
+			PayCost SendSelf WaitingRoom
+			{
+				TargetOther
+				GainPower POWER
+			}
+		}
+	}
+	Text 【自】[将此卡送入控室] 你其他的 $TRAITLIST 角色被正面攻击时，你可以支付费用。支付的话，本回合内，你的战斗中的角色力量 +POWER 。
+
+Define: OnOtherAttackedSacrificeToGivePower(POWER, TRAITLIST)
+	Auto: OnOtherFrontalAttacked
+	{
+		IfOther HasTrait TRAITLIST
+		{
+			PayCost SendSelf WaitingRoom
+			{
+				TargetOther
+				GainPower POWER
+			}
+		}
+	}
+	Text 【自】[将此卡送入控室] 你其他的 $TRAITLIST 角色被正面攻击时，你可以支付费用。支付的话，本回合内，你的战斗中的角色力量 +POWER 。
+
+
+Define: Saboutage
+	Message 选择对方控室1枚卡放到对方卡组上方
+	AIChoice If Not IsClimax
+	SearchLocationForTargets OpponentWaitingRoom 1 1 Any
+	MoveCard OpponentDeck
+	
+Define: GivePowerOnClimaxPlay(POWER)
+	Auto: OnClimaxPlay
+	{
+		TargetLocation Stage
+		AIChoice GainPower POWER
+		ChooseCharacterFromTargets 选择1个角色力量 +POWER 
+		GainPower POWER
+	}
+	Text 【自】CX卡被放到你的CX区时，选择1个你的角色，本回合内，力量 +POWER 。
+	
+Define: OnClimaxPlayGivePower(POWER)
+	Auto: OnClimaxPlay
+	{
+		TargetLocation Stage
+		AIChoice GainPower POWER
+		ChooseCharacterFromTargets 选择1个角色力量 +POWER 
+		GainPower POWER
+	}
+	Text 【自】CX卡被放到你的CX区时，选择1个你的角色，本回合内，力量 +POWER 。
+
+Define: FreeRunner
+	Auto: StartOpponentAttackPhase
+	{
+		If CanMove && OnStage
+		{
+			TargetLocation CenterStage
+			If Compare TargetCount 2 OrLess
+			{
+				TargetSelf
+				Question 是否移动?
+				If Yes
+				{
+					MoveToOpenPosition True False
+				}
+			}
+		}
+	}
+	Text 【自】对方战斗阶段开始时，你可以将此卡移动至前列没有角色的位置。
+
+Define: RunInFrontOfCharacter
+	Auto: StartOpponentAttackPhase
+	{
+		If CanMove && OnStage
+		{
+			TargetLocation CenterStage
+			If Compare TargetCount 2 OrLess
+			{
+				TargetSelf
+				Question 是否移动至你前列没有角色，正对位有角色的位置?
+				If Yes
+				{
+					MoveToOpenPositionWithOpponent
+				}
+			}
+		}
+	}
+	Text 【自】对方战斗阶段开始时，你可以将此卡移动至你前列没有角色，正对位有角色的位置。
+
+Define: RunToCenter
+	Auto: StartOpponentAttackPhase
+	{
+		If CanMove && OnStage
+		{
+			TargetLocation MiddleCenterStage
+			If Not HasTarget
+			{
+				Question 是否移动至前列中央?
+				If Yes
+				{
+					TargetSelf
+					MoveCard MiddleCenterStage
+				}
+			}
+		}
+	}
+	Text 【自】对方战斗阶段开始时，你可以将此卡移动至前列中央没有角色的位置。
+
+Define: CannotSideAttack
+	Cont: GiveSelf
+	{
+		GainSpecialEffect CannotSideAttack
+	}
+	Text 【永】此卡不能侧面攻击。
+	
+Define: GainPowerForEachOther(POWER,TRAITLIST)
+	Cont: GiveSelf
+	{
+		TargetLocation Stage
+		NarrowTargets Other && HasTrait TRAITLIST
+		SetXValue TargetCount
+		MultiplyXValue POWER
+		GainPower X
+	}
+	Text 【永】你每有1个其他的 $TRAITLIST 角色，此卡力量 +POWER 。
+	
+Define: Act1Rest2SearchBrainstorm(TRAITLIST)
+	Act: 1 Rest 2 Any
+	{
+		Brainstorm 4
+		If Compare BrainstormedClimax 1 OrMore
+		{
+			SetXValue BrainstormedClimax
+			Repeat X
+			{
+				SearchDeck IsCharacter && HasTrait TRAITLIST
+			}
+			ShuffleLocation Deck
+		}
+	}
+	Text 【起】 BRAINSTORM 集中[(1) 横置2个角色] 将你卡组上方4枚卡翻入控室，其中每有1枚CX卡，检索你的卡组，选择最多1个 $TRAITLIST 角色，加入手牌。
+
+Define: Act1RestSelfSearchBrainstorm(TRAITLIST)
+	Act: 1 RestSelf
+	{
+		Brainstorm 4
+		If Compare BrainstormedClimax 1 OrMore
+		{
+			SetXValue BrainstormedClimax
+			Repeat X
+			{
+				SearchDeck IsCharacter && HasTrait TRAITLIST
+			}
+			ShuffleLocation Deck
+		}
+	}
+	Text 【起】 BRAINSTORM 集中[(1) 横置此卡] 将你卡组上方4枚卡翻入控室，其中每有1枚CX卡，检索你的卡组，选择最多1个 $TRAITLIST 角色，加入手牌。
+
+Define: Act1SearchBrainstorm(TRAITLIST)
+	Act: 1
+	{
+		Brainstorm 4
+		If Compare BrainstormedClimax 1 OrMore
+		{
+			SetXValue BrainstormedClimax
+			Repeat X
+			{
+				SearchDeck IsCharacter && HasTrait TRAITLIST
+				Discard 1 Any
+			}
+			ShuffleLocation Deck
+		}
+	}
+	Text 【起】 BRAINSTORM 集中[(1)] 将你卡组上方4枚卡翻入控室，其中每有1枚CX卡，执行1次下述行为 "检索你的卡组，选择最多1个 $TRAITLIST 角色，加入手牌，选择手牌1枚卡送入控室。"
+
+Define: OnPlayMillGainPowerForEach(NUMBER,POWER,TRAITLIST)
+	Auto: OnPlay
+	{
+		Mill NUMBER
+		NarrowTargets HasTrait TRAITLIST
+		SetXValue TargetCount
+		MultiplyXValue POWER
+		TargetSelf
+		GainPower X
+	}
+	Text 【自】此卡从手牌登场时，将卡组上方 NUMBER 枚卡送入控室，本回合内，此卡力量 +X 。 X 等于那些卡中 $TRAITLIST 角色的数量乘 POWER。
+	
+Define: Act1Rest2SalvageBrainstorm(TRAITLIST)
+	Act: 1 Rest 2 Any
+	{
+		Brainstorm 4
+		If Compare BrainstormedClimax 1 OrMore
+		{
+			SetXValue BrainstormedClimax
+			Repeat X
+			{
+				AIChoice AddToHand
+				SearchLocationForTargets WaitingRoom 0 1 IsCharacter && HasTrait TRAITLIST
+				RevealTargets
+				MoveCards Hand
+			}
+		}
+	}
+	Text 【起】 BRAINSTORM 集中[(1) 横置2个你的角色] 将你卡组上方4枚卡翻入控室，其中每有1枚CX卡，选择你控室最多1个 $TRAITLIST 角色，返回手牌。
+	
+Define: Act1RestSelfSalvageBrainstorm(TRAITLIST)
+	Act: 1 RestSelf
+	{
+		Brainstorm 4
+		If Compare BrainstormedClimax 1 OrMore
+		{
+			SetXValue BrainstormedClimax
+			Repeat X
+			{
+				AIChoice AddToHand
+				SearchLocationForTargets WaitingRoom 0 1 IsCharacter && HasTrait TRAITLIST
+				RevealTargets
+				MoveCards Hand
+			}
+		}
+	}
+	Text 【起】 BRAINSTORM 集中[(1) 横置此卡] 将你卡组上方4枚卡翻入控室，其中每有1枚CX卡，选择你控室最多1个 $TRAITLIST 角色，返回手牌。
+	
+Define: Give4000PowerAtStartOfOpponentsTurn
+	Auto: StartOpponentDrawPhase
+	{
+		If InLocation CenterStage
+		{
+			TargetLocation Stage
+			AIChoice GainPower 4000
+			ChooseCharacterFromTargets 选择1个角色力量 +4000 
+			GainPower 4000
+		}
+	}
+	Text 【自】对方抽牌阶段开始时，如果此卡在你的前列，选择1个你的角色，本回合内，那个角色力量 +4000 。
+	
+Define: OnSentDiscard1Check4(TRAITLIST)
+	Auto: OnSentFromStageToWaitingRoom
+	{
+		PayCost Discard 1 Any
+		{
+			Peek Deck 4
+			AIChoice AddToHand
+			ChooseCardsFromTargets 0 1 HasTrait TRAITLIST
+			RevealTargets
+			MoveCard Hand
+			PutTheRestIntoTheWaitingRoom
+		}
+	}
+	Text 【自】[将手牌1枚卡送入控室] 此卡从舞台送入控室时，你可以支付费用。支付的话，检视你卡组上方最多4枚卡，选择其中最多1个 $TRAITLIST 角色，给对手展示并加入手牌，剩余的卡送入控室。
+	
+Define: Act1Rest2BurnBrainstorm
+	Act: 1 Rest 2 Any
+	{
+		Brainstorm 4
+		SetXValue BrainstormedClimax
+		Burn X
+	}
+	Text 【起】 BRAINSTORM 集中[(1) 横置2个你的角色] 将你卡组上方4枚卡翻入控室，给予对方 X 点伤害， X 等于那些卡中CX卡的数量。
+	
+Define: EarlyPlay4OrMore(TRAITLIST)
+	Tag EarlyPlay
+	Cont: InHand
+	{
+		If StageContains 4 HasTrait TRAITLIST
+		{
+			LoseLevel 1
+		}
+	}
+	Text 【永】如果你的 $TRAITLIST 角色的数量在4个以上，手牌中的此卡等级 -1.
+	
+Define: EarlyPlay2OrLessClimax
+	Tag EarlyPlay
+	Cont: InHand
+	{
+		If Compare ClimaxInWaitingRoom 2 OrLess
+		{
+			LoseLevel 1
+		}
+	}
+	Text 【永】如果你控室的CX卡数量在2枚以下，手牌中的此卡等级 -1 。
+	
+Define: Act1RestSelfReviveBrainstorm
+	Act: 1 RestSelf
+	{
+		Brainstorm 4
+		SetXValue BrainstormedClimax
+		If Compare X 1 OrMore
+		{
+			AIChoice PlaceOnStageStanding
+			SearchLocationForTargets WaitingRoom 0 X IsCharacter && Compare ThatCardsCost 0 OrLess
+			PlaceOnStage False True True False
+		}
+	}
+	Text 【起】 BRAINSTORM 集中[(1) 横置此卡] 将你卡组上方4枚卡翻入控室，其中每有1枚CX卡，选择你控室最多1个费用在0费以下的角色，放到舞台上没有角色的位置。
+	
+Define: OnPlayMill2RestIfClimax
+	Auto: OnPlay
+	{
+		Mill 2
+		NarrowTargets IsClimax
+		If HasTarget
+		{
+			TargetSelf
+			Rest
+		}
+	}
+	Text 【自】此卡从手牌登场时，将卡组上方2枚卡送入控室，如果其中有CX卡，横置此卡。
+	
+Define: CannotAttackHigherLevel
+	Cont: GiveSelf
+	{
+		SetXValue ThisCardsLevel
+		AddToXValue 1
+		TargetFacing
+		If HasTarget
+		{
+			If Compare TargetCardsLevel X OrMore
+			{
+				GainSpecialEffect CannotFrontalAttack
+			}
+		}
+	}
+	Text 【永】如果此卡正对位的角色的等级比此卡高，此卡不能正面攻击。
+	
+Define: Level3Assist
+	Cont: Assist
+	{
+		If Compare ThatCardsLevel 3 OrMore
+		{
+			GainPower 2000
+		}
+	}
+	Text 【永】<b> ASSIST 应援 </b>应援 此卡前面的你的等级在3级以上的角色，力量 +2000 。
+	
+Define: NoEncoreIfReversed
+	Auto: OnReversedInBattle
+	{
+		BlockEncore
+	}
+	Quick
+	Text 【自】此卡发生倒置时，本回合内，你不能使用『【自】 再演』（规则中的『【自】 再演 ［(3)］』也不能使用）
+
+Define: GivePowerOnPlay(POWER, TRAITLIST)
+	Auto: OnPlay
+	{
+		TargetLocation Stage
+		NarrowTargets HasTrait TRAITLIST
+		AIChoice GainPower POWER
+		ChooseCharacterFromTargets Choose a character to give +POWER power.
+		GainPower POWER
+	}
+	Text 【自】此卡从手牌登场时，选择1个你的 $TRAITLIST 角色，本回合内，那个角色力量 +POWER 
+
+Define: OnPlayGivePower(POWER, TRAITLIST)
+	Auto: OnPlay
+	{
+		TargetLocation Stage
+		NarrowTargets HasTrait TRAITLIST
+		AIChoice GainPower POWER
+		ChooseCharacterFromTargets Choose a character to give +POWER power.
+		GainPower POWER
+	}
+	Text 【自】此卡从手牌登场时，选择1个你的 $TRAITLIST 角色，本回合内，那个角色力量 +POWER 
+		
+
+Define: GivePowerToOtherOnPlay(POWER, TRAITLIST)
+	Auto: OnPlay
+	{
+		TargetLocation Stage
+		NarrowTargets Other && HasTrait TRAITLIST
+		AIChoice GainPower POWER
+		ChooseCharacterFromTargets Choose a character to give +POWER power.
+		GainPower POWER
+	}
+	Text 【自】此卡从手牌登场时，选择1个你其他的 $TRAITLIST 角色，本回合内，那个角色力量 +POWER 。
+
+Define: OnPlayGiveOtherPower(POWER, TRAITLIST)
+	Auto: OnPlay
+	{
+		TargetLocation Stage
+		NarrowTargets Other && HasTrait TRAITLIST
+		AIChoice GainPower POWER
+		ChooseCharacterFromTargets Choose a character to give +POWER power.
+		GainPower POWER
+	}
+	Text 【自】此卡从手牌登场时，选择1个你其他的 $TRAITLIST 角色，本回合内，那个角色力量 +POWER 
+	
+
+Define: OnAttackGainPowerForEachOther(POWER,TRAITLIST)
+	Auto: OnAttack
+	{
+		TargetLocation Stage
+		NarrowTargets Other && HasTrait TRAITLIST
+		SetXValue TargetCount
+		MultiplyXValue POWER
+		TargetSelf
+		GainPower X
+	}
+	Quick
+	Text 【自】此卡攻击时，本回合内，此卡力量 +X 。 X 等于你其他 $TRAITLIST 角色的数量乘 POWER 。
+	
+Define: OnAttackGivePowerForEachOther(POWER,TRAITLIST)
+	Auto: OnAttack
+	{
+		TargetLocation Stage
+		NarrowTargets Other && HasTrait TRAITLIST
+		SetXValue TargetCount
+		MultiplyXValue POWER
+		AIChoice GainPower X
+		ChooseCharacterFromTargets Choose a character to give +X power.
+		GainPower X
+	}
+	Text 【自】此卡攻击时，选择1个你其他的 $TRAITLIST 角色，本回合内，那个角色力量 +X 。 X 等于你其他 $TRAITLIST 角色的数量乘 POWER 。
+
+Define: CheckTopXOfOpponentDeckSendAny(NUMBER)
+	TargetTop OpponentDeck NUMBER
+	AIChoice If IsClimax
+	ChooseCardsFromTargets 0 NUMBER Any
+	MoveCard OpponentWaitingRoom
+	ShuffleLocation OpponentDeck
+
+Define: OnPlayTradeClimaxForCharacter(TRAITLIST)
+	Auto: OnPlay
+	{
+		PayCost Discard 1 IsClimax
+		{
+			Message 选择1个角色返回手牌
+			SearchLocationForTargets WaitingRoom 1 1 IsCharacter && HasTrait TRAITLIST
+			RevealTargets
+			MoveCard Hand
+		}
+	}
+	Text 【自】[手牌1枚CX卡送入控室] 此卡从手牌登场时，你可以支付费用。支付的话，选择自己控室1个 $TRAITLIST 角色，返回手牌。
+
+Define: SendEarlyPlayToWaitingRoom
+	TargetLocation OpponentStage
+	SetXValue OpponentsLevel
+	AddToXValue 1
+	NarrowTargets Compare ThatCardsLevel X OrHigher
+	AIChoice SendToWaitingRoom
+	ChooseCharacterFromTargets 择1个对方早出的角色送入对方控室
+	MoveCard OpponentWaitingRoom
+	
+Define: BottomDeckEarlyPlay
+	TargetLocation OpponentStage
+	SetXValue OpponentsLevel
+	AddToXValue 1
+	NarrowTargets Compare ThatCardsLevel X OrHigher
+	AIChoice RemoveCard
+	ChooseCharacterFromTargets 选择1个对方早出的角色放到对方卡组底
+	MoveCardToBottom OpponentDeck
+	
+Define: OnPlayMill2GainPowerForEachCharacter(POWER,TRAITLIST)
+	Auto: OnPlay
+	{
+		Mill 2
+		NarrowTargets IsCharacter && HasTrait TRAITLIST
+		SetXValue TargetCount
+		MultiplyXValue POWER
+		TargetSelf
+		GainPower X
+	}
+	Text 【自】此卡从手牌登场时，将卡组上方2枚卡送入控室，本回合内，此卡力量 +X 。 X 等于那些卡中  $TRAITLIST 角色的数量乘 POWER 。
+	
+Define: OnPlayChooseMarker(NAME)
+	Auto: OnPlay
+	{
+		SearchLocationForTargets WaitingRoom 0 1 NameEquals NAME
+		If HasTarget
+		{
+			Marker_FaceDown
+		}
+	}
+	Text 【自】此卡从手牌登场时，你可以选择自己控室1个「NAME」， 将那张卡作为标识物里侧表示放在此卡的下方。
+
+Define: OnPlayChooseMarker_FaceUp(NAME)
+	Auto: OnPlay
+	{
+		SearchLocationForTargets WaitingRoom 0 1 NameEquals NAME
+		If HasTarget
+		{
+			Marker_FaceUp
+		}
+	}
+	Text 【自】此卡从手牌登场时，你可以选择自己控室1个「NAME」， 将那张卡作为标识物表侧表示放在此卡的下方。
+
+
+Define: GainPowerOnPlay(POWER)
+	Auto: OnPlay
+	{
+		GainPower POWER
+	}
+	Quick
+	Text 【自】此卡从手牌登场时，本回合内，此卡力量 +POWER 。
+	
+Define: OnPlayGainPower(POWER)
+	Auto: OnPlay
+	{
+		GainPower POWER
+	}
+	Quick
+	Text 【自】此卡从手牌登场时，本回合内，此卡力量 +POWER 。
+
+	
+Define: OthersCannotSideAttack
+	Cont: GiveAll
+	{
+		If Other
+		{
+			GainEffect
+			{
+				Cont: GiveSelf
+				{
+					GainSpecialEffect CannotSideAttack
+				}
+				Text 【永】此卡不能侧面攻击。
+			}
+		}
+	}
+	Text 【永】你所有其他的角色获得以下能力 "【永】此卡不能侧面攻击。"
+	
+Define: PlayCharacterFromHand(REQUIREMENT)
+	AIChoice PlaceOnStageStanding
+	SearchLocationForTargets Hand 0 1 IsCharacter && REQUIREMENT
+	PlaceOnStage False True True False
+	
+Define: OnAttackPay1ToDoubleTrigger
+	Auto: OnAttack
+	{
+		PayCost 1
+		{
+			GainSpecialEffect DoubleTrigger
+		}
+	}
+	Text 【自】[(1)] 此卡攻击时，你可以支付费用。支付的话，本次战斗，判定步骤中执行2次判定。
+	
+Define: OnAttackCheck2ChooseTrigger
+	Auto: OnAttack
+	{
+		Peek Deck 2
+		If HasTarget
+		{
+			Message 选择1枚卡放回卡组顶 
+			AIChoice If Not IsClimax
+			ChooseCardsFromTargets 1 1 Any
+			MoveCard Deck
+			PutTheRestIntoTheWaitingRoom
+		}
+	}
+	Text 【自】此卡攻击时，检视你卡组上方最多2枚卡，选择其中1枚卡，放回卡组上方，剩余的卡送入控室。
+	
+Define: OnAttackMill1PutLevel0OnField 
+	Auto: OnAttack
+	{
+		If Not StageContains 2 Other
+		{
+			Question 是否推卡组顶1张送控?
+			If Yes
+			{
+				Mill 1
+				IfThatCard IsCharacter && Compare TargetCardsLevel 0 OrLess && InLocation WaitingRoom
+				{
+					PlaceOnStage False False True False
+				}
+			}
+		}
+	}
+	Text 【自】此卡攻击时，如果你其他的角色数量在1枚以下，你可以将卡组上方1枚卡送入控室，如果那张卡是等级0以下的角色，将那张卡放到你后列任意位置。
+	
+Define: OnAttackMill1PutLevel0OnStage
+	Auto: OnAttack
+	{
+		If Not StageContains 2 Other
+		{
+			Question 是否推卡组顶1张送控?
+			If Yes
+			{
+				Mill 1
+				IfThatCard IsCharacter && Compare TargetCardsLevel 0 OrLess && InLocation WaitingRoom
+				{
+					PlaceOnStage False False True False
+				}
+			}
+		}
+	}
+	Text 【自】此卡攻击时，如果你其他的角色数量在1枚以下，你可以将卡组上方1枚卡送入控室，如果那张卡是等级0以下的角色，将那张卡放到你后列任意位置。
+
+Define: OnAttackMill1PutLevel0OnStageWithNoBackStage
+	Auto: OnAttack
+	{
+		If Not LocationContains BackStage 1 Any 
+		{
+			Question 是否推卡组顶1张送控?
+			If Yes
+			{
+				Mill 1
+				IfThatCard IsCharacter && Compare TargetCardsLevel 0 OrLess && InLocation WaitingRoom
+				{
+					PlaceOnStage False False True False
+				}
+			}
+		}
+	}
+	Text 【自】此卡攻击时，如果你后列没有角色，你可以将卡组上方1枚卡送入控室，如果那张卡是等级0以下的角色，将那张卡放到你后列任意位置。
+	
+Define: OnPlayDraw2Discard1
+	Auto: OnPlay
+	{
+		Question_Obvious Draw a card?
+		If Yes
+		{
+			DrawCard
+		}
+		Question_Obvious Draw a card?
+		If Yes
+		{
+			DrawCard
+		}
+		Discard 1 Any
+	}
+	Text 【自】此卡从手牌登场时，抽最多2枚卡，选择你手牌1枚卡，送入控室。
+	
+Define: OnPlayCheckX(TRAITLIST)
+	Auto: OnPlay
+	{
+		TargetLocation Stage
+		NarrowTargets HasTrait TRAITLIST
+		SetXValue TargetCount
+		Peek Deck X
+		AIChoice AddToHand
+		ChooseCard 选择最多1枚卡加入手牌
+		MoveCard Hand
+		PutTheRestIntoTheWaitingRoom
+	}
+	Text 【自】此卡从手牌登场时，检视你卡组上方最多 X 枚卡，选择其中最多1枚卡，加入手牌，剩余的卡送入控室。 X 等于你的 $TRAITLIST 角色的数量。
+
+Define: OnPlayCheck3
+	Auto: OnPlay
+	{
+		Peek Deck 3
+		AIChoice AddToHand
+		ChooseCard 选择最多1枚卡加入手牌
+		MoveCard Hand
+		PutTheRestIntoTheWaitingRoom
+	}
+	Text 【自】此卡从手牌登场时，检视你卡组上方最多3枚卡，选择其中最多1枚卡，加入手牌，剩余的卡送入控室。
+
+Define: RockPaperScissors
+	MultipleChoiceQuestion 石头 剪刀 布!|石头|布|剪刀
+	SetXValue Answer
+	OpponentMultipleChoiceQuestion 剪刀 石头 布!|剪刀|布|石头
+	
+Define: Act1RestSelfClockBrainstorm
+	Act: 1 RestSelf
+	{
+		Brainstorm 4
+		SetXValue BrainstormedClimax
+		If Compare X 1 OrMore
+		{
+			Repeat X
+			{
+				TargetLocation Clock
+				If HasTarget
+				{
+					AIChoice AddToHand
+					ChooseCard 选择你时计区1枚卡返回手牌
+					MoveCard Hand
+					TargetTop Deck 1
+					MoveCard Clock
+				}
+			}
+		}
+	}
+	Text 【起】 BRAINSTORM 集中[(1) 横置此卡] 将你卡组上方4枚卡翻入控室，其中每有1枚CX卡，执行1次下述行为 "选择你时计区1枚卡，返回手牌，将卡组上方1枚卡放到时计区。"
+	
+Define: OnPlayGainPowerForEach(POWER,TRAITLIST)
+	Auto: OnPlay
+	{
+		SetXToNumberOfCharacters HasTrait TRAITLIST
+		MultiplyXValue POWER
+		TargetSelf
+		GainPower X
+	}
+	Quick
+	Text 【自】此卡从手牌登场时，本回合内，此卡力量 +X 。 X 等于你的 $TRAITLIST 角色的数量乘 POWER.
+	
+	
+Define: ClimaxExchange
+	Auto: OnPlay
+	{
+		PayCost 1 Discard 1 IsClimax
+		{
+			Message Choose a climax to return to your hand.
+			SearchLocationForTargets WaitingRoom 1 1 IsClimax
+			RevealTargets
+			MoveCard Hand
+		}
+	}
+	Text 【自】[(1) 手牌1枚CX卡送入控室] 此卡从手牌登场时，你可以支付费用。支付的话，选择你控室1枚CX卡，返回手牌。
+	
+Define: GivePowerOnAttack(POWER)
+	Auto: OnAttack
+	{
+		TargetLocation Stage
+		AIChoice GainPower POWER
+		ChooseCharacterFromTargets Choose a character to give +POWER power.
+		GainPower POWER
+	}
+	Text 【自】此卡攻击时，选择1个你的角色，本回合内，那个角色力量 +POWER 。
+	
+Define: GiveTraitPowerOnAttack(POWER,TRAITLIST)
+	Auto: OnAttack
+	{
+		TargetLocation Stage
+		NarrowTargets HasTrait TRAITLIST
+		AIChoice GainPower POWER
+		ChooseCharacterFromTargets Choose a character to give +POWER power.
+		GainPower POWER
+	}
+	Text 【自】此卡攻击时，选择1个你的 $TRAITLIST 角色，本回合内，那个角色力量 +POWER 。
+
+Define: OnAttackGivePower(POWER,TRAITLIST)
+	Auto: OnAttack
+	{
+		TargetLocation Stage
+		NarrowTargets HasTrait TRAITLIST
+		AIChoice GainPower POWER
+		ChooseCharacterFromTargets Choose a character to give +POWER power.
+		GainPower POWER
+	}
+	Text 【自】此卡攻击时，选择1个你的 $TRAITLIST 角色，本回合内，那个角色力量 +POWER 。
+	
+
+Define: GiveOtherPowerOnAttack(POWER,TRAITLIST)
+	Auto: OnAttack
+	{
+		TargetLocation Stage
+		NarrowTargets Other && HasTrait TRAITLIST
+		AIChoice GainPower POWER
+		ChooseCharacterFromTargets Choose a character to give +POWER power.
+		GainPower POWER
+	}
+	Text 【自】此卡攻击时，选择1个你其它 $TRAITLIST 角色，本回合内，那个角色力量 +POWER 。
+
+Define: OnAttackGiveOtherPower(POWER,TRAITLIST)
+	Auto: OnAttack
+	{
+		TargetLocation Stage
+		NarrowTargets Other && HasTrait TRAITLIST
+		AIChoice GainPower POWER
+		ChooseCharacterFromTargets Choose a character to give +POWER power.
+		GainPower POWER
+	}
+	Text 【自】此卡攻击时，选择1个你其它 $TRAITLIST 角色，本回合内，那个角色力量 +POWER 。
+	
+
+Define: OnPlayCheckTopAddDiscard(TRAITLIST)
+	Auto: OnPlay
+	{
+		TargetTop Deck 1
+		Reveal
+		IfThatCard IsCharacter && HasTrait TRAITLIST
+		{
+			MoveCard Hand
+			Discard 1 Any
+		}
+	}
+	Text 【自】此卡从手牌登场时，公开卡组上方1枚卡，如果那张卡是 $TRAITLIST 角色卡，将那张卡加入手牌，选择手牌1枚卡送入控室。
+
+Define: OnPlayCheckTopTraitOrEventAddDiscard(TRAITLIST)
+	Auto: OnPlay
+	{
+		TargetTop Deck 1
+		Reveal
+		IfThatCard IsCharacter && HasTrait TRAITLIST
+		{
+			MoveCard Hand
+			Discard 1 Any
+		}
+		Else
+		{
+			IfThatCard IsEvent
+			{
+				MoveCard Hand
+				Discard 1 Any
+			}
+		}
+	}
+	Text 【自】此卡从手牌登场时，公开卡组上方1枚卡，如果那张卡是事件卡或 $TRAITLIST 角色卡，将那张卡加入手牌，选择手牌1枚卡送入控室。
+
+Define: EncoreStepIfNoneRestedPayToRest
+	Auto: StartEncorePhase
+	{
+		If CardPosition Reverse && Not StageContains 1 InLocation CenterStage && CardPosition Rest
+		{
+			PayCost 1
+			{
+				Rest
+			}
+		}
+	}
+	Text 【自】[(1)] 再演步骤开始时，如果你的前列不存在其他横置状态的角色，你可以支付费用。支付的话，横置此卡。
+	
+Define: EarlyPlayInClock(CARDNAME)
+	Tag EarlyPlay
+	Cont: InHand
+	{
+		If LocationContains Clock 1 NameEquals CARDNAME
+		{
+			LoseLevel 1
+		}
+	}
+	Text 【永】如果你时计区存在「CARDNAME」，手牌中的此卡等级 -1 。
+
+Define: PayToExchange(TRAITLIST)
+	Auto: StartOpponentAttackPhase
+	{
+		PayCost 1
+		{
+			TargetLocation Stage
+			NarrowTargets Other && HasTrait TRAITLIST && CanMove
+			ChooseCharacterFromTargets
+			If HasTarget
+			{
+				AddSelfToTargets
+				Exchange
+				Stand
+			}
+		}
+	}
+	Text 【自】[(1)] 对方战斗阶段开始时，你可以支付费用。支付的话，你选择1个你的 $TRAITLIST 角色与此卡，交换位置并竖直。
+
+Define: DefensiveScryOnCenterStage
+	Auto: OnReceiveDamage
+	{
+		If OpponentsTurn && InLocation CenterStage
+		{
+			PeekTop Deck
+			Question 是否将此卡送入控室? (选择 否  将放回卡组上方)
+			If Yes
+			{
+				MoveCard WaitingRoom
+			}
+			If No
+			{
+				EndPeek Deck
+			}
+		}
+	}
+	Text 【自】对方的回合中，你受到的伤害没有发生取消时，如果此卡在前列，你检视你卡组上方1枚卡，将那张卡放回卡组上方或送入控室。
+
+Define: DefensiveScryAnywhere
+	Auto: OnReceiveDamage
+	{
+		If OpponentsTurn
+		{
+			PeekTop Deck
+			Question 是否将此卡送入控室? (选择 否  将放回卡组上方)
+			If Yes
+			{
+				MoveCard WaitingRoom
+			}
+			If No
+			{
+				EndPeek Deck
+			}
+		}
+	}
+	Text 【自】对方的回合中，你受到的伤害没有发生取消时，你检视你卡组上方1枚卡，将那张卡放回卡组上方或送入控室。
+
+
+Define: StockHealer
+	Auto: OnPlay
+	{
+		PayCost Discard 1 Any
+		{
+			TargetTop Clock 1
+			MoveCard Stock
+		}
+	}
+	Text 【自】[将手牌1枚卡送入控室] 此卡从手牌登场时，你可以支付费用。支付的话，将你时计区上方1枚卡放到库存区。
+	
+Define: GainBounceWhenFrontalAttacked
+	UntilEndOfOpponentsTurn
+	GainEffect
+	{
+		Auto: OnFrontalAttacked
+		{
+			Question 是否将此卡返回手牌?
+			If Yes
+			{
+				MoveCard Hand
+			}
+		}
+		Text 【自】此卡被正面攻击时，你可以将此卡返回手牌。
+	}
+	
+	
+Define: OnPlayReorderTop2
+	Auto: OnPlay
+	{
+		TargetTop Deck 2
+		If Compare TargetCount 2 OrMore
+		{
+			Reorder
+		}
+		Else
+		{
+			View
+		}
+	}
+	Text 【自】此卡从手牌登场时，检视你卡组上方最多2枚卡，将那些卡按你喜欢的顺序放回卡组上方。
+	
+Define: GainPowerWhenOtherAttacks(POWER,TRAITLIST)
+	Auto: OnOtherCharacterAttacks
+	{
+		TargetOther
+		IfThatCard HasTrait TRAITLIST
+		{
+			TargetSelf
+			GainPower POWER
+		}
+	}
+	Quick
+	Text 【自】你其他的 $TRAITLIST 角色攻击时，本回合内，此卡力量 +POWER 。
+
+Define: BackupBonus1000(TRAITLIST)
+	Auto: OnUseThisCardsBackup
+	{
+		If StageContains 1 HasTrait TRAITLIST
+		{
+			TargetMyCharacterInBattle
+			GainPower 1000
+		}
+	}
+	Text 【自】你使用此卡的『助太刀』时，如果你的 $TRAITLIST 角色存在，本回合内，你战斗中的角色力量 +1000 。
+	
+Define: ClockSaboutage
+	TargetLocation OpponentClock
+	If HasTarget
+	{
+		Question 是否将对方时计区上方1枚卡送控，随后从对方卡组上方烫对方1点?
+		If Yes
+		{
+			AIChoice If Not IsClimax
+			ChooseCard Choose a card to send
+			If HasTarget
+			{
+				MoveCard OpponentWaitingRoom
+				TargetTop OpponentDeck 1
+				MoveCard OpponentClock
+			}
+		}
+	}
+	
+Define: OnPlayRevealBurnIfTrait(TRAITLIST)
+	Auto: OnPlay
+	{
+		TargetTop Deck 1
+		Reveal
+		IfThatCard HasTrait TRAITLIST
+		{
+			Question_Obvious 是否给予对方1点伤害?
+			If Yes
+			{
+				Burn 1
+			}
+		}
+	}
+	Text 【自】此卡从手牌登场时，公开你卡组上方1枚卡，如果那张卡是 $TRAITLIST 角色，你可以给予对方1点伤害。
+
+Define: Act1SalvageBrainstorm(TRAITLIST)
+	Act: 1
+	{
+		Brainstorm 4
+		SetXValue BrainstormedClimax
+		Repeat X
+		{
+			Message Choose a character to return to your hand.
+			SearchLocationForTargets WaitingRoom 1 1 IsCharacter && HasTrait TRAITLIST
+			RevealTargets
+			MoveCard Hand
+			Discard 1 Any
+		}
+	}
+	Text 【起】 BRAINSTORM 集中[(1)] 将你卡组上方4枚卡翻入控室，其中每有1张CX卡，执行1次下述行为 "选择你控室1个 $TRAITLIST 角色，返回手牌，选择你手牌1枚卡送入控室。"
+	
+Define: MemoryBackup
+Auto: OnUseThisCardsBackup
+{
+	TargetMyCharacterInBattle
+	GainEffect
+	{
+		Auto: OnReverseOpponent
+		{
+			TargetBattleOpponent
+			IfTarget OnStage
+			{
+				MoveCard OpponentMemory
+			}
+		}
+		Text 【自】此卡的战斗对手发生倒置时，将那个角色送入对方的回忆区。
+	}
+}
+Quick
+Text 【自】你使用此卡的『助太刀』时，本回合内，你战斗中的角色获得以下能力 "【自】此卡的战斗对手发生倒置时，将那个角色送入对方的回忆区。"
+
+Define: OnPlayFlicker
+Auto: OnPlay
+{
+	TargetLocation OpponentStage
+	AIChoice Flicker
+	ChooseCharacterFromTargets_Optional 选择对方1个角色去趟对方回忆区
+	If HasTarget
+	{
+		Flicker
+	}
+}
+Text 【自】此卡从手牌登场时，选择最多1个对方的角色，将那张卡送入对方的回忆区，随后对方将那张卡从回忆区放到舞台的任意位置。
+
+Define: MusashiEffect
+	Auto: OnDamageCancel
+	{
+		If PlayedThisTurn
+		{
+			Mill 1
+			SetXValue TargetCardsLevel
+			AddToXValue 1
+			Burn X
+		}
+	}
+	TimesPerTurn 1
+	Text 【自】这个能力一回合触发一次。此卡从手牌登场的回合中，此卡给予的伤害发生取消时，将你卡组上方1枚卡送入控室，给予对方 X 点伤害。 X 等于送入控室的卡的等级+1。
+
+Define: GainPowerWhenAttackingLevel3(POWER)
+	Auto: OnAttack
+	{
+		TargetFacing
+		If HasTarget
+		{
+			If Compare TargetCardsLevel 3 OrMore
+			{
+				TargetSelf
+				GainPower POWER
+			}
+		}
+	}
+	Quick
+	Text 【自】此卡攻击时，如果正对位角色的等级在三级以上，本回合内，此卡力量 +POWER 。
+
+Define: GainPowerWhenAttackingLevel2(POWER)
+	Auto: OnAttack
+	{
+		TargetFacing
+		If HasTarget
+		{
+			If Compare TargetCardsLevel 2 Exactly
+			{
+				TargetSelf
+				GainPower POWER
+			}
+		}
+	}
+	Quick
+	Text 【自】此卡攻击时，如果正对位角色的等级是二级，本回合内，此卡力量 +POWER 。
+	
+Define: StockOnCancel
+	Auto: OnDamageCancel
+	{
+		If OnStage
+		{
+			Question 是否将此卡放到库存区?
+			If Yes
+			{
+				TargetSelf
+				MoveCard Stock
+			}
+		}
+	}
+	Text 【自】此卡给予的伤害发生取消时，你可以将此卡放到库存区。
+	
+Define: CheckX
+	Peek Deck X
+	ChooseCard 选择1枚卡加入手牌
+	MoveCard Hand
+	PutTheRestIntoTheWaitingRoom
+	
+Define: CheckAndAdd(NUMBER)
+	Peek Deck NUMBER
+	AIChoice AddToHand
+	ChooseCard 选择1枚卡加入手牌
+	MoveCard Hand
+	PutTheRestIntoTheWaitingRoom
+	
+Define: CheckAndAddReq(NUMBER,REQUIREMENT)
+	RevealUpTo Deck NUMBER
+	AIChoice AddToHand
+	Message 选择最多1枚卡加入手牌
+	ChooseCardsFromTargets 0 1 REQUIREMENT
+	RevealTargets
+	MoveCard Hand
+	PutTheRestIntoTheWaitingRoom
+
+Define: CheckTopAddDiscard(TRAITLIST)
+	TargetTop Deck 1
+	Reveal
+	IfTarget IsCharacter && HasTrait TRAITLIST
+	{
+		MoveCard Hand
+		Discard 1 Any
+	}
+
+Define: CheckTopTraitOrEventAddDiscard(TRAITLIST)
+	TargetTop Deck 1
+	Reveal
+	IfTarget IsEvent || IsCharacter && HasTrait TRAITLIST
+	{
+		MoveCard Hand
+		Discard 1 Any
+	}
+	
+Define: ClockShift(LEVEL,COLOR)
+	Auto: Shift
+	{
+		If Compare MyLevel LEVEL OrMore
+		{
+			Shift
+		}
+	}
+	Text: 【自】 SHIFT <b>等级 LEVEL</b> 你的主要阶段开始时，如果你玩家的等级在 LEVEL 级以上, 你可以选择手牌1枚 COLOR 的卡与时计区的此卡互换。
+	
+Define: OnPlayStockSwap(COST)
+	Auto: OnPlay
+	{
+		PayCost COST
+		{
+			StockSwap
+		}
+	}
+	Text 【自】[(COST)] 此卡从手牌登场时，你可以支付费用。支付的话，将对方库存区所有卡送入对方控室，随后将等量的卡从对方卡组上方放到对方库存区。
+
+Define: DropSalvage
+	Auto: OnPlay
+	{
+		PayCost 1 Discard 1 Any
+		{
+			Message 选择你控室1个角色返回手牌
+			SearchLocationForTargets WaitingRoom 1 1 IsCharacter
+			RevealTargets
+			MoveCard Hand
+		}
+	}
+	Text 【自】[(1) 手牌1枚卡送入控室] 此卡从手牌登场时，你可以支付费用。支付的话，选择你控室的1个角色，返回手牌。
+
+Define: CharacterFacingThisCannotMove
+	Cont: GiveFacing
+	{
+		GainSpecialEffect CannotMove
+	}
+	Text 【永】此卡正面的角色不能移动到其他舞台位置。
+	
+Define: OpponentMayPay2ToPreventFrontalAttack
+	Auto: StartClimaxPhase
+	{
+		If Compare CardsInOpponentsStock 2 OrMore
+		{
+			If CardPosition Stand && InLocation CenterStage
+			{
+				OpponentQuestion 是否将自己库存区上方的2枚卡送入自己的控室，换取对方那张卡本回合不能正面攻击？
+				If Yes
+				{
+					TargetTop OpponentStock 2
+					MoveCard OpponentWaitingRoom
+					TargetSelf
+					GainSpecialEffect CannotFrontalAttack
+				}
+			}
+		}
+	}
+	Text 【自】你的CX阶段开始时，对方可以将自己库存区上方的2枚卡送入自己的控室，如此做的话，那个回合，此卡不能正面攻击。
+	
+Define: FreeEncore
+	Auto: OnSentFromStageToWaitingRoom
+		{
+			Question 是否将此卡以横置状态放回原来的位置?
+			If Yes
+			{
+				Revive
+			}
+		}
+		Text 【自】此卡从舞台送入控室时，你可以将此卡以横置状态放回原来的位置。
+		
+Define: OnAttackGivePowerTimesSoul
+	Auto: OnAttack
+	{
+		TargetLocation Stage
+		NarrowTargets Other
+		AIChoice GainPower 1000 //Estimate
+		ChooseCharacterFromTargets 选择一个想要加攻的角色
+		SetXValue TargetCardsSoul
+		MultiplyXValue 1000
+		GainPower X
+	}
+	Text 【自】此卡攻击时，选择1个其他你的角色，直到回合结束，那个角色力量 +X ，X 等于那个角色的魂值*1000。
+
+Define: GlobalPower(POWER,TRAITLIST)
+	Cont: GiveAll
+	{
+		If Other && HasTrait TRAITLIST
+		{
+			GainPower POWER
+		}
+	}
+	Text 【永】其他你的 $TRAITLIST 角色，力量 +POWER 。
+	
+Define: Act1RestSelfCheck3Add1Brainstorm
+	Act: 1 RestSelf
+	{
+		Brainstorm 4
+		PerClimax
+		{
+			Peek Deck 3
+			AIChoice AddToHand
+			ChooseCard 选择1枚卡加入手牌
+			MoveCard Hand
+			PutTheRestIntoTheWaitingRoom
+		}
+	}
+	Text 【起】 BRAINSTORM 集中[(1) 横置此卡] 将你卡组上方4枚卡翻入控室，其中每有1枚CX卡，执行1次下述行为 "检视卡组上方最多3枚卡，选择其中1枚卡加入手牌，剩余的卡送入控室" 。
+	
+Define: Act1Rest2Check3Add1Brainstorm
+	Act: 1 Rest 2 Any
+	{
+		Brainstorm 4
+		PerClimax
+		{
+			Peek Deck 3
+			AIChoice AddToHand
+			ChooseCard 选择1枚卡加入手牌
+			MoveCard Hand
+			PutTheRestIntoTheWaitingRoom
+		}
+	}
+	Text 【起】 BRAINSTORM 集中[(1) 横置2个你的角色] 将你卡组上方4枚卡翻入控室，其中每有1枚CX卡，执行1次下述行为 "检视卡组上方最多3枚卡，选择其中1枚卡加入手牌，剩余的卡送入控室" 。
+
+Define: Act1RestSelfDraw2Discard1Brainstorm
+	Act: 1 RestSelf
+	{
+		Brainstorm 4
+		PerClimax
+		{
+			Question_Obvious 是否抽1枚卡?
+			If Yes
+			{
+				DrawCard
+			}
+			Question_Obvious 是否抽1枚卡?
+			If Yes
+			{
+				DrawCard
+			}
+			Discard 1 Any
+		}
+	}
+	Text 【起】 BRAINSTORM 集中[(1) 横置此卡] 将你卡组上方4枚卡翻入控室，其中每有1枚CX卡，执行1次下述行为 "抽最多2枚卡，选择手牌的1枚卡送入控室" 。
+	
+Define: Act1Rest2Draw2Discard1Brainstorm
+	Act: 1 Rest 2 Any
+	{
+		Brainstorm 4
+		PerClimax
+		{
+			Question_Obvious 是否抽1枚卡?
+			If Yes
+			{
+				DrawCard
+			}
+			Question_Obvious 是否抽1枚卡?
+			If Yes
+			{
+				DrawCard
+			}
+			Discard 1 Any
+		}
+	}
+	Text 【起】 BRAINSTORM 集中[(1) 横置2个你的角色] 将你卡组上方4枚卡翻入控室，其中每有1枚CX卡，执行1次下述行为 "抽最多2枚卡，选择手牌的1枚卡送入控室" 。
+	
+Define: MillRunner(TRAITLIST)
+	Auto: StartOpponentAttackPhase
+	{
+		Question Put the top card of your deck into the waiting room?
+		If Yes
+		{
+			Mill 1
+			IfTarget HasTrait TRAITLIST
+			{
+				TargetLocation CenterStage
+				If Compare TargetCount 2 OrLess
+				{
+					TargetSelf
+					Question Move this card to an open position of your center stage?
+					If Yes
+					{
+						MoveToOpenPosition True False
+					}
+				}
+			}
+		}
+	}
+	Text 【自】对方战斗阶段开始时，你可以将卡组上方1枚卡送入控室，如果那张卡是 $TRAITLIST 角色，你可以将此卡移动至你前列没有角色的位置。
+	
+Define: LevelAssistTrait(TRAITLIST)
+	Cont: Assist
+	{
+		If HasTrait TRAITLIST
+		{
+			SetXValue ThatCardsLevel
+			MultiplyXValue 500
+			GainPower X
+		}
+	}
+	Text 【永】<b> ASSIST 应援 </b>此卡前列你的 $TRAITLIST 角色力量 +X ， X 等于那些角色自己的等级*500。
+	Tag Backstage
+	
+Define: ScryBackup(TRAITLIST)
+	Auto: OnUseThisCardsBackup
+	{
+		TargetTop Deck 1
+		Reveal
+		IfTarget IsCharacter && HasTrait TRAITLIST
+		{
+			MoveCard Hand
+			Discard 1 Any
+		}
+	}
+	Text 【自】当你使用此卡的"助太刀"时, 公开卡组上方1枚卡，如果是 $TRAITLIST 角色, 将那张卡加入手牌，选择手牌1枚卡送入控室。
+
+Define: HexProof
+	Cont: GiveSelf
+	{
+		GainSpecialEffect CannotBeChosen
+	}
+	
+Define: GiveCharacterPower(POWER, TRAITLIST)
+	TargetLocation Stage
+	NarrowTargets HasTrait TRAITLIST
+	AIChoice GainPower POWER
+	ChooseCharacterFromTargets 选择1个角色，力量 +POWER 
+	GainPower POWER
+
+Define: GiveOtherCharacterPower(POWER, TRAITLIST)
+	TargetLocation Stage
+	NarrowTargets Other && HasTrait TRAITLIST
+	AIChoice GainPower POWER
+	ChooseCharacterFromTargets 选择1个角色，力量 +POWER 
+	GainPower POWER
+	
+Define: Downgrade
+	TargetLocation OpponentStage
+	NarrowTargets Compare ThatCardsLevel 1 OrMore
+	ChooseCharacterFromTargets_Optional
+	Reveal
+	SaveTargets
+	SetXValue TargetCardsLevel
+	RememberSlot
+	OpponentSearchLocationForTargets WaitingRoom 1 1 IsCharacter && Compare ThatCardsLevel X LessThan
+	If HasTarget
+	{
+		RememberTargets
+		LoadTargets
+		Stand
+		MoveCard OpponentWaitingRoom
+		TargetRemembered
+		PlaceOnRememberedSlot
+	}
+	
+Define: OptionalBurn(AMOUNT)
+	If Compare AMOUNT 1 OrMore
+	{
+		Question_Obvious 是否给予对方 AMOUNT 点伤害?
+		If Yes
+		{
+			Burn AMOUNT
+		}
+	}
+	
+Define: ExchangeCardInLevelWithWaitingRoom(LEVELREQ,WRREQ)
+	If LocationContains Level 1 LEVELREQ
+	{
+		If LocationContains WaitingRoom 1 WRREQ
+		{
+			Message 选择你要换的等级区的卡
+			AIChoice RemoveFromLevel
+			SearchLocationForTargets Level 1 1 LEVELREQ
+			SaveTargets
+			Message 选择控室里要用来替换的卡
+			AIChoice PutIntoLevel
+			SearchLocationForTargets WaitingRoom 1 1 WRREQ
+			AddSavedToCurrentTargets
+			Exchange
+		}
+	}
+
+Define: OptionalHeal
+	Question_Obvious 是否将时计区上方1枚卡送入控室?
+	If Yes
+	{
+		Heal
+	}
+	
+Define: SacrificeToSave(REQUIREMENT)
+	Auto: OnOtherSentFromStageToWaitingRoom
+	{
+		IfOther REQUIREMENT
+		{
+			If InLocation Backstage
+			{
+				PayCost SendSelf WaitingRoom
+				{
+					TargetOther
+					Revive
+				}
+			}
+		}
+	}
+	ActivationRequirement InLocation Backstage
+	
+Define: CheckAndAddOne(NUMBER,REQUIREMENT)
+	RevealUpTo Deck NUMBER
+	ChooseCardsFromTargets 0 1 REQUIREMENT
+	RevealTargets
+	MoveCard Hand
+	PutTheRestIntoTheWaitingRoom
+	
+Define: CheckAndAddAll(NUMBER,REQUIREMENT)
+	RevealUpTo Deck NUMBER
+	NarrowTargets REQUIREMENT
+	MoveCard Hand
+	PutTheRestIntoTheWaitingRoom
+	
+Define: OnReverseBlindStock
+	Auto: OnReverseOpponent
+	{
+		Question_Obvious 是否将卡组上方1枚卡放到库存区?
+		If Yes
+		{
+			BlindStock
+		}
+	}
+	Text 【自】此卡的战斗对手发生倒置时，你可以将卡组上方1枚卡放到库存区。
+	
+
+Define: CountColors
+	PushSavedTargets
+	SetXValue 0
+	SaveTargets
+	NarrowTargets ColorIs Yellow
+	If HasTarget
+	{
+		AddToXValue 1
+	}
+	LoadTargets
+	NarrowTargets ColorIs Green
+	If HasTarget
+	{
+		AddToXValue 1
+	}
+	LoadTargets
+	NarrowTargets ColorIs Red
+	If HasTarget
+	{
+		AddToXValue 1
+	}
+	LoadTargets
+	NarrowTargets ColorIs Blue
+	If HasTarget
+	{
+		AddToXValue 1
+	}
+	LoadTargets
+	NarrowTargets ColorIs Purple
+	If HasTarget
+	{
+		AddToXValue 1
+	}
+	LoadTargets
+	PopSavedTargets
+	
+Define: EarlyPlayInLevel(CARDNAME)
+	Cont: InHand
+	{
+		If LocationContains Level 1 NameEquals CARDNAME
+		{
+			LoseLevel 1
+		}
+	}
+	Text 【永】 EXPERIENCE 如果你等级区存在「CARDNAME」，手牌中的此卡等级 -1 。
+
+Define: EarlyPlayInMemory(CARDNAME)
+	Cont: InHand
+	{
+		If LocationContains Memory 1 NameEquals CARDNAME
+		{
+			LoseLevel 1
+		}
+	}
+	Text 【永】 MEMORY 如果你回忆区存在「CARDNAME」，手牌中的此卡等级 -1 。
+	
+Define: OnPlayDraw2Discard2BlindStock
+	Auto: OnPlay
+	{
+		Question_Obvious 是否抽1枚卡?
+		If Yes
+		{
+			DrawCard
+		}
+		Question_Obvious 是否抽1枚卡?
+		If Yes
+		{
+			DrawCard
+		}
+		Discard 2 Any
+		Question_Obvious 是否将卡组上方1枚卡放到库存区?
+		If Yes
+		{
+			BlindStock
+		}
+	}
+	Text 【自】此卡从手牌登场时，抽最多2枚卡，选择手牌中的2枚卡送入控室，将卡组上方最多1枚卡放到库存区。
+	
+Define: OnPlayCheck6Send3
+	Auto: OnPlay
+	{
+		Peek Deck 6
+		Message 选择3枚卡送入控室
+		ChooseCardsFromTargets 3 3 Any
+		MoveCard WaitingRoom
+		TargetLocation ScryArea
+		SetXValue TargetCount
+		MoveCard Deck
+		TargetTop Deck X
+		Message 按你喜欢的顺序排列 (左侧在上，右侧在下)
+		Reorder
+	}
+	Text 【自】此卡从手牌登场时，检视卡组上方最多6枚卡，选择其中3枚卡送入控室，剩余的按照你喜欢的顺序放回卡组上方。
+
+Define: MaySendOpponentToMemoryOnReverse
+	Auto: OnReverseOpponent
+	{
+		IfOther OnStage
+		{
+			Question 是否将战斗对手放到对方的回忆区?
+			If Yes
+			{
+				TargetOther
+				MoveCard OpponentMemory
+			}
+		}
+	}
+	Text 【自】此卡的战斗对手发生倒置时，你可以将那个角色放到对方的回忆区。
+	
+Define: OnReverseMayMemoryOpponent
+	Auto: OnReverseOpponent
+	{
+		IfOther OnStage
+		{
+			Question 是否将战斗对手放到对方的回忆区?
+			If Yes
+			{
+				TargetOther
+				MoveCard OpponentMemory
+			}
+		}
+	}
+	Text 【自】此卡的战斗对手发生倒置时，你可以将那个角色放到对方的回忆区。
+	
+
+Define: OnPlayGainPowerAndNoBackups(POWER)
+	Auto: OnPlay
+	{
+		UntilEndOfOpponentsTurn
+		GainPower POWER
+		UntilEndOfOpponentsTurn
+		GainEffect
+		{
+			Cont: GiveSelf
+			{
+				GainSpecialEffect NoBackupInBattle
+			}
+		}
+	}
+	Quick
+	Text 【自】此卡从手牌登场时，直到下一个对方的回合结束，此卡力量 +POWER 并获得以下能力 "【永】此卡的战斗中，所有玩家都不能从手牌使用”助太刀“"。
+	
+Define: GiveAll1500OnCenterStage(TRAITLIST)
+	Cont: GiveAll
+	{
+		IfOwner InLocation CenterStage
+		{
+			If HasTrait TRAITLIST
+			{
+				GainPower 1500
+			}
+		}
+	}
+	Text 【永】如果此卡在你的前列，所有你的 $TRAITLIST 角色力量 +1500 。
+	
+Define: ExchangeOpponentsCharactersOrMoveToOpenPosition
+	//FirstCharacter should already be targeted
+	//Overwrites saved targets and Answer
+	//Ends with all moved cards targeted
+	//You can't choose an option your can't do
+	PushX
+	If HasTarget
+	{
+		IfTarget CanMove
+		{
+			FirstTarget //safety check
+			SaveTargets
+			TargetLocation OpponentStage
+			If Compare TargetCount 5 OrMore
+			{
+				//You can only exchange
+				SetXValue 1
+			}
+			Else
+			{
+				MultipleChoiceQuestion 将对方角色移动到空位置，还是与对方的其他角色换位。|移动|换位
+				SetXValue Answer
+			}
+			If Compare X 0 Exactly
+			{
+				LoadTargets
+				//Move to an open position
+				MoveToOpenPosition True True
+			}
+			Else
+			{
+				//Exchange with another card
+				TargetLocation OpponentStage
+				NarrowTargets CanMove && Not InSavedTargets
+				ChooseCharacterFromTargets 选择1个被换位的角色
+				AddSavedToCurrentTargets
+				Exchange
+			}
+		}
+	}
+	PopX
+	
+Define: 2OptionBond1(NAME1,NAME2)
+	Auto: OnPlayedNormally
+	{
+		PayCost 1
+		{
+			Bond NAME1|NAME2
+		}
+	}
+	Text 【自】 BOND <b>绊/「NAME1」「NAME2」</b> [(1)] (此卡从手牌打出登场时，你可以支付费用。支付的话，选择你控室中的1枚「NAME1」或「NAME2」，返回手牌)
+	
+Define: 2OptionBondDiscard(NAME1,NAME2)
+	Auto: OnPlayedNormally
+	{
+		PayCost Discard 1 Any
+		{
+			Bond NAME1|NAME2
+		}
+	}
+	Text 【自】 BOND <b>绊/「NAME1」「NAME2」</b> [手牌一枚送入控室] (此卡从手牌打出登场时，你可以支付费用。支付的话，选择你控室中的1枚「NAME1」或「NAME2」，返回手牌)
+	
+Define: 2OptionBondClock(NAME1,NAME2)
+	Auto: OnPlayedNormally
+	{
+		PayCost Clock
+		{
+			Bond NAME1|NAME2
+		}
+	}
+	Text 【自】 BOND <b>绊/「NAME1」「NAME2」</b> [将卡组上方1枚放到时计区] (此卡从手牌打出登场时，你可以支付费用。支付的话，选择你控室中的1枚「NAME1」或「NAME2」，返回手牌)
+	
+Define: ReturnToDeckInAnyOrder
+	PushX
+	SetXValue TargetCount
+	IfTarget MyCard
+	{
+		MoveCard Deck
+		If Compare X 2 OrMore
+		{
+			TargetTop Deck X
+			Message 选择这些卡在卡组上方的顺序（左侧在上，右侧在下）
+			Reorder
+		}
+	}
+	Else
+	{
+		MoveCard OpponentDeck
+		If Compare X 2 OrMore
+		{
+			TargetTop OpponentDeck X
+			Message 选择这些卡在对方卡组上方的顺序（左侧在上，右侧在下）
+			Reorder
+		}
+	}
+	PopX
+	
+Define: ChooseCardsToPutIntoWaitingRoomReturnTheRestInAnyOrder(MIN,MAX)
+	PushX
+	IfTarget MyCard
+	{
+		Message 选择想要送入控室的卡
+		ChooseCardsFromTargets MIN MAX Any
+		MoveCard WaitingRoom
+		TargetLocation ScryArea
+		SetXValue TargetCount
+		MoveCard Deck
+		If Compare X 2 OrMore
+		{
+			TargetTop Deck X
+			Message 选择剩余的卡在卡组上方的顺序（左侧在上，右侧在下）
+			Reorder
+		}
+	}
+	Else
+	{
+		Message 选择想要送入对方控室的卡
+		ChooseCardsFromTargets MIN MAX Any
+		MoveCard OpponentWaitingRoom
+		TargetLocation OpponentScryArea
+		SetXValue TargetCount
+		MoveCard OpponentDeck
+		If Compare X 2 OrMore
+		{
+			TargetTop OpponentDeck X
+			Message 选择剩余的卡在对方卡组上方的顺序（左侧在上，右侧在下）
+			Reorder
+		}
+	}
+	PopX
+	
+Define: GiveAllOpponentsEncore2
+	Cont: Global
+	{
+		If InLocation OpponentStage
+		{
+			GainEffect
+			{
+				Auto: Encore 2
+				{
+				}
+				Text 【自】 ENCORE 再演[(2)].
+			}
+		}
+	}
+	Text 【永】对方所有的角色获得 "【自】 ENCORE 再演[(2)]"。
+	
+Define: GiveAllOpponentsClockEncore
+	Cont: Global
+	{
+		If InLocation OpponentStage
+		{
+			GainEffect
+			{
+				Auto: Encore Clock
+				{
+				}
+				Text 【自】 ENCORE 再演[将卡组上方1枚放到时计区].
+			}
+		}
+	}
+	Text 【永】对方所有的角色获得 "【自】 ENCORE 再演[将卡组上方1枚放到时计区]"。
+	
+Define: CountSoulTriggers
+	//PushTargets
+	SetXValue 0
+	ForEachTarget
+	{
+		IfTarget HasTrigger Soul
+		{
+			AddToXValue 1
+		}
+		IfTarget HasTrigger DoubleSoul
+		{
+			AddToXValue 1
+		}
+	}
+	//PopTargets
+	
+Define: PutCardFromWaitingRoomIntoStock(REQUIREMENT)
+	AIChoice RemoveFromWaitingRoom
+	Message 选择1枚卡放入库存区
+	SearchLocationForTargets WaitingRoom 0 1 REQUIREMENT
+	RevealTargets
+	MoveCard Stock
+	
+Define: GreatPerformance
+	Cont: GiveSelf
+	{
+		GainSpecialEffect GreatPerformance
+	}
+	Text 【永】大活跃
+	
+Define: RestGivePower(POWER,TRAITLIST)
+	Act: RestSelf
+	{
+		TargetLocation Stage
+		NarrowTargets HasTrait TRAITLIST
+		AIChoice GainPower POWER
+		ChooseCharacterFromTargets 选择1个角色，力量 +POWER .
+		GainPower POWER
+	}
+	Text 【起】[横置此卡] 选择1个你的 $TRAITLIST 角色, 直到回合结束，那个角色力量 +POWER 。
+
+Define: GiveNamePower(POWER,NAME)
+	Cont: GiveAll
+	{
+		If Other && NameEquals NAME
+		{
+			GainPower POWER
+		}
+	}
+	Text 【永】你其他的「NAME」力量 +POWER 。
+	
+Define: GiveMiddlePower(POWER,TRAITLIST)
+	Cont: GiveAll
+	{
+		If Other && InLocation MiddleCenterStage && HasTrait TRAITLIST
+		{
+			GainPower POWER
+		}
+	}
+	Text 【永】你其他的，在前列中央的 $TRAITLIST 角色力量 +POWER 。
+
+Define: GainPowerWithEnoughCharacters(POWER,NUMBER,TRAITLIST)
+	Cont: GiveSelf
+	{
+		If StageContains NUMBER Other && HasTrait TRAITLIST
+		{
+			GainPower POWER
+		}
+	}
+	Text 【永】如果你的其他 $TRAITLIST 角色的数量在 NUMBER 以上，此卡力量 +POWER 。
+	
+Define: OnCancelBurn1
+	Auto: OnDamageCancel
+	{
+		Question_Obvious 是否给予对方1点伤害?
+		If Yes
+		{
+			Burn 1
+		}
+	}
+	TimesPerTurn 1
+	Text 【自】此能力一回合一次触发，此卡给予的伤害取消时，你可以给予对方1点伤害。
+
+Define: Exchange2OfOpponentsCharacters
+	TargetLocation OpponentStage
+	NarrowTargets CanMove
+	If Compare TargetCount 2 OrMore
+	{
+		ChooseCharacterFromTargets 选择要换位的角色①
+		SaveTargets
+		TargetLocation OpponentStage
+		NarrowTargets Not InSavedTargets
+		NarrowTargets CanMove
+		ChooseCharacterFromTargets 选择要换位的角色②
+		AddSavedToCurrentTargets
+		Exchange
+		Stand
+	}
+	
+Define: CannotBeReversedByCost0
+	Cont: GiveSelf
+	{
+		TargetFacing
+		If HasTarget && Compare TargetCardsCost 0 OrLess
+		{
+			GainSpecialEffect CannotBeReversed
+		}
+	}
+	Text 【永】如果此卡正对位的角色的费用是0费，此卡不会倒置。
+	
+Define: Act1RestSelfDrawBrainstorm5
+	Act: 1 RestSelf
+	{
+		Brainstorm 5
+		PerClimax
+		{
+			Question_Obvious 是否抽1枚卡?
+			If Yes
+			{
+				DrawCard
+			}
+		}
+	}
+	Text 【起】 BRAINSTORM 集中[(1) 横置此卡] 将你卡组上方5枚卡翻入控室，其中每有1枚CX卡，你抽至多1枚卡。
+	
+	
+	
+Define: EarlyPlayMemoryBomb
+	Tag EarlyPlayBomb
+	Auto: OnReversed
+	{
+		TargetBattleOpponent
+		SetXValue OpponentsLevel
+		AddToXValue 1
+		IfThatCard Compare ThatCardsLevel X OrMore && OnStage
+		{
+			Question_Obvious 是否将战斗对手放到对方的回忆区
+			If Yes
+			{
+				MoveCard Memory
+			}
+		}
+	}
+	Quick
+	Text 【自】此卡倒置时，如果战斗对手的等级大于对方玩家等级，你可以将那张卡放到对方的回忆区。
+
+Define: OnPlayMax4Memory
+Auto: OnPlay
+{
+	If Compare CardsInMemory 5 OrMore || Compare CardsInOpponentsMemory 5 OrMore //Make the effect quick if it does nothing
+	{
+		If Compare CardsInMemory 5 OrMore
+		{
+			Message 选择4枚卡依旧放在回忆区
+			SearchLocationForTargets Memory 4 4 Any
+			ReverseTargets Memory
+			MoveCard WaitingRoom
+		}
+		If Compare CardsInOpponentsMemory 5 OrMore
+		{
+			Message 选择4枚卡依旧放在回忆区
+			OpponentSearchLocationForTargets Memory 4 4 Any
+			ReverseTargets OpponentMemory
+			MoveCard OpponentWaitingRoom
+		}
+	}
+}
+Text 【自】此卡从手牌登场时，所有玩家执行以下行为”如果你回忆区有5枚以上，选择回忆区4枚卡，其他的卡送入控室。“
+

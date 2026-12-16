@@ -33,7 +33,7 @@ Turn TCGToolWS card JSON (or raw Chinese card text) into valid CyberWS `CardData
 4. **Validate**
    ```bash
    python3 scripts/validate_carddata.py /path/to/CardData.txt \
-     --common-effects "/path/to/CommonEffects(汉化).txt"
+     --common-effects assets/CommonEffects.txt
    ```
    Fix all errors; review warnings (unknown timing, deprecated commands, macro arg count).
 
@@ -99,6 +99,9 @@ Mapping rules:
 | `绊` | `With BOND` condition / `Bond <name>` action — BOND is a marker, not a trait |
 | 0 费手牌使用（弃指定卡） | `HandAction Send 1 WaitingRoom NameEquals <卡名> { TargetSelf; PlaceOnStage ... }` + `ActivationRequirement` |
 | 跨效果记住选择 | `RememberTargets` + later `TargetRemembered` / `RememberedByThisCard` (not `SaveTargets`) |
+| “通过待机图标的效果放置到舞台时” | `Auto: OnPlay\|PlacedBy Standby` — `PlacedBy` 实参是引擎标记名 `Standby`（触发图标名），不是宏名 `StandbyClimax`；其他角色 `OnOtherPlacedBy Standby`，对手 `OnOpponentPlacedBy Standby` |
+| 合体 [己方舞台1个「X」正面朝上放到此卡下作指示物] … 检索「Y」放到此卡原位置、此卡与全部指示物放到「Y」下方 … 卡组洗切 | 费用 `Act: MarkerOtherUnderThis_FaceUp 1 NameEquals X`（或裸 `MarkerOtherUnderThis 1 NameEquals X` + 块首 `TargetLocation Marker; FlipFaceUp`）；`SearchLocationForTargets Deck 0 1 NameEquals Y; If HasTarget { Fusion; ... }`；`ShuffleLocation Deck` 放在 `If` 外 |
+| 从休息室选择至多N张「X」按喜欢的顺序放到卡组底 | `SearchLocationForTargets WaitingRoom 0 N NameEquals X; MoveCardToBottom Deck; Reorder`（`Reorder` 必写，可加 `If Compare TargetCount 2 OrMore` 保护） |
 
 Climax icons:
 
@@ -200,6 +203,9 @@ Climax icons:
 - **Guard optional targets and small target sets:** `If HasTarget` after `Peek`/`RevealUpTo` before choosing; check `TargetCount ≥ 2` before `Reorder`; check exactly 2 targets before `Exchange`; don't add `Quick` unless the text implies it (`§12.64`).
 - **Refresh / MillUpTo / MoveCard:** `Refresh` returns all waiting-room cards to deck and shuffles; `MillUpTo Deck N` creates targets from milled cards; `MoveCard Opponent*` uses the opponent's zone as destination for opponent-owned targets.
 - **AllYourCharacters:** official tables still use `AllYourCharacters HasTrait X` for “全部是 X” (note engine returns false when you have 0 characters); if non-vacuous semantics are required, use `Not StageContains 1 Not HasTrait X` and report.
+- **`PlacedBy` argument naming:** the argument is the engine's placement tag or a card name, never a macro name. A standby trigger places with `PlacedBy Standby`; `PlacedBy StandbyClimax` silently never matches because `*StandbyClimax` is only the climax macro. A wrong argument means the ability never triggers when a standby trigger places the card.
+- **合体 marker face state:** bare `MarkerOtherUnderThis` does not guarantee a face-up marker. When the text says “正面朝上放到此卡下”, write `MarkerOtherUnderThis_FaceUp 1 NameEquals X` or add `TargetLocation Marker; FlipFaceUp` at the top of the block. Otherwise the cost marker stays face-down and `Fusion` carries that state to the new card, violating “正面朝上放到那个…下方”.
+- **Bottom-of-deck ordering:** whenever the text says “按喜欢的顺序放置到卡组底” — including cards selected from the waiting room, not just freshly milled ones — `MoveCardToBottom <区域>` must be followed by `Reorder`. Some reference tables (AGS/W108-042, CS/S114-013) omit it; that is a known gap, don't copy it.
 
 ## MCP server
 
@@ -244,12 +250,15 @@ Restart the MCP client/session after adding it.
 
 - `scripts/prepare_tcgtoolws.py` — deterministic JSON normalization; outputs JSON or Markdown worksheet. Does not translate effects.
 - `scripts/validate_carddata.py` — heuristic validator; checks blocks, braces, names/colors, timings, deprecated commands, macro existence/arg count, plus semantic lints for opponent-zone destinations, `UntilEndOfOpponentsTurn` adjacency, `ConditionalTrigger` placement, unknown `GainSpecialEffect` flags, `DoubleTrigger + TimesPerTurn` misuse, `InMemory` vs “记忆” condition, `MoveToOpenPositionWithOpponent` arguments, and a dangling `Choose...FromTargets` (a choice with no action after it). With `--common-effects` it also flags timing-less macros (`*OptionalHeal`, `*Scry`, …) written at card level — those never trigger (official PRS/S138-061 has this bug).
+- `assets/CommonEffects.txt` — bundled engine macro library (239 `Define:` blocks, UTF-8 BOM, Chinese `Text`). Use it directly with `--common-effects assets/CommonEffects.txt`; consult it (or the index) before using any `*Macro`.
 
 ## References
 
 - `references/effect-dsl.md` — full CyberWS effect DSL guide (schemas, timings, costs, conditions, targets, actions, macros, templates, examples, validation checklist).
 - `references/tcgtoolws-json.md` — TCGToolWS → CyberWS field/icon mapping, pipeline, known differences.
+- `references/common-effects-index.md` — auto-generated index of all 239 `Define:` macros in `assets/CommonEffects.txt` (name, parameters, embedded `Text`, whether the macro carries a timing).
 - `assets/mde-se45_from_json_sample.txt` — six-card conversion sample.
+- `assets/CommonEffects.txt` — bundled macro library (engine copy), used by the validator.
 
 Targeted lookup in the large DSL reference:
 
@@ -289,6 +298,9 @@ Key sections: 4 timings, 5 costs, 6 conditions, 7 targets, 8 actions, 10 macros,
 - JSON names are preserved unless the arbitration rule says the official card table overrides; differences from old CardData are reported, not silently overwritten.
 - Recursive “给予这个能力” grants use 6 nested `GainEffect` levels with no dangling `ChooseCharacterFromTargets` at the deepest level (§12.72); mandatory same-damage uses `SetXValue LastDamageGiven` + `Burn X`, not `*OptionalBurn`.
 - A `Choose...FromTargets` never ends its block with nothing after it; a condition ending in a card name (`If Climax <name>`) may be joined by `&&&` or `&&` (keep one style per file).
+- Standby-trigger placement uses `PlacedBy Standby` (never `PlacedBy StandbyClimax`); other/opponent variants use `OnOtherPlacedBy Standby` / `OnOpponentPlacedBy Standby`.
+- “正面朝上放到此卡下作指示物” costs use `MarkerOtherUnderThis_FaceUp`, or bare `MarkerOtherUnderThis` followed by `TargetLocation Marker; FlipFaceUp`.
+- Every “按喜欢的顺序放置到卡组底” ends with `Reorder` after `MoveCardToBottom` (waiting-room selections included), guarded by `If Compare TargetCount 2 OrMore` when fewer than 2 targets are possible.
 
 ## Pitfalls
 
@@ -322,3 +334,7 @@ Key sections: 4 timings, 5 costs, 6 conditions, 7 targets, 8 actions, 10 macros,
 - `*OptionalBurn` on a mandatory “给对手造成相同的伤害” adds an extra yes/no prompt the card text does not have.
 - `If Climax <name> && ...` vs `&&&`: both parse; `&&&` is the majority form. Don't report the other form as an error.
 - A timing-less macro (`*OptionalHeal`, `*Scry`, …) placed at card level without an `Auto:`/`Act:` wrapper never triggers. Official tables contain this bug (PRS/S138-061 and 3 more); don't copy it — wrap it or use `*Healer`.
+- `PlacedBy` takes the engine's placement tag or a card name; `*StandbyClimax` is a macro name, so `PlacedBy StandbyClimax` silently never matches. Use `PlacedBy Standby` for the standby trigger.
+- Bare `MarkerOtherUnderThis` is not a face-up marker; only `_FaceUp` (or a following `TargetLocation Marker; FlipFaceUp`) satisfies “正面朝上”.
+- Reference tables can omit `Reorder`/`FlipFaceUp` (AGS/W108-042, CS/S114-013); fix by the card text before copying, and note the parent-table bug instead of reproducing it.
+- Do not guess command parameters from macro names; use this guide and `assets/CommonEffects.txt` first, then keep JSON semantics authoritative.

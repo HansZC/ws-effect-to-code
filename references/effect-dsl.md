@@ -5,7 +5,7 @@
 > 本指南基于：
 > - `Cards/Macross/SE45/CardData.txt`（52 张角色、3 张事件、8 张高潮）
 > - `Cards/TouHou Project/S130/CardData.txt`（135 张角色、6 张事件、20 张高潮）
-> - `CommonEffects(汉化).txt`（宏库）
+> - `CommonEffects(汉化).txt`（宏库，随附副本：`assets/CommonEffects.txt`）
 > - 官方 Documentation 表格（Google Sheets，CyberWS 作者维护）
 > - `DebugTools.txt`
 >
@@ -23,7 +23,7 @@
 4. **每条效果 = 时机 + 费用 + 条件 + 目标 + 动作**。先确定这五件事，再写代码。
 5. **`PayCost` 是“你可以支付”**；不支付就跳过 `{}`。`ForcePayCost` 是强制支付。事件卡的 `Effect:` 本身不是可选，但里面的 `PayCost` 可以是可选。
 6. **条件用 `If` / `IfTarget` / `IfOther` / `If HasTarget`**；目标用 `Target...` 选出来，再用 `NarrowTargets` 过滤，再用 `Choose...` 让玩家选择。
-7. **能用宏就用宏**：`*MacroName(参数)`。宏定义在 `CommonEffects(汉化).txt`，参数用逗号分隔；卡名里有逗号要写成 `\,`。
+7. **能用宏就用宏**：`*MacroName(参数)`。宏定义在随附的 `assets/CommonEffects.txt`（索引：`references/common-effects-index.md`），参数用逗号分隔；卡名里有逗号要写成 `\,`。
 8. **逻辑符号**：`&&` = AND（紧绑定），`&&&` = 高优先级 AND / 费用分段，`||` = OR，`|` = 特征/卡名列表里的 OR。
 9. **每个效果后面紧跟它的 `Text`**；`Requirement` 放在效果前；`ActivationRequirement`、`InMemory`、`Alarm`、`Quick`、`Slow`、`TimesPerTurn` 放在效果后。
 10. **写完必须过校验**：块闭合、`EndCard`、费用 `&&&`、目标存在、X 已赋值、宏参数数量正确。
@@ -351,12 +351,14 @@ Auto: StartClimaxPhase
 | `OnPlay` | 这张卡从手牌放置到舞台时 |
 | `OnPlayedNormally` | 这张卡被正常打出（不是被效果放置）时 |
 | `PlacedBy [卡名/效果文本]` | 被指定卡/指定效果放置到舞台时 |
+| `PlacedBy Standby` | 被待机（standby）触发效果放置到舞台时；实参是触发图标名，不是宏名（`PlacedBy StandbyClimax` 不存在） |
 | `OnPlay` / `PlacedBy 卡名` | 上面两者之一 |
 | `OnPlacedOnStageFromWaitingRoom` | 从休息室放置到舞台时 |
 | `OnPlacedOnStageFromMemory` | 从回忆区放置到舞台时 |
 | `OnPlacedOnStageFromDeck` | 从卡组放置到舞台时 |
 | `OnOtherPlacedOnStageFromHand` | 其他角色从手牌放置到舞台时 |
 | `OnOtherPlacedBy [卡名]` | 其他角色被指定卡放置时 |
+| `OnOtherPlacedBy Standby` / `OnOpponentPlacedBy Standby` | 其他/对手角色被待机触发效果放置到舞台时 |
 
 > 多个时机用竖线连接，竖线两边不能有空格：`Auto: OnPlay|OnAttack`、`Auto: OnPlay|PlacedBy 卡名`。
 
@@ -1333,7 +1335,7 @@ Text 【永】经验 等级区有这张卡，...手牌张数上限+1。
 - 参数用逗号分隔；卡名里有逗号要写成 `\,`。
 - `TRAITLIST` 参数用 `|` 分隔多个特征；没有特征要求时写 `Any`。
 - 宏是文本替换；宏内部可能改变目标列表和 X，写后续代码时要注意。
-- 宏定义在 `CommonEffects(汉化).txt`，格式为：
+- 宏定义在 `assets/CommonEffects.txt`（索引：`references/common-effects-index.md`），格式为：
 
 ```text
 Define: MacroName(PARAM1,PARAM2)
@@ -1458,13 +1460,13 @@ Define: MacroName(PARAM1,PARAM2)
 | `*Downgrade` | 选对手 1 个等级 ≥1 的角色，对手从休息室选 1 个等级 < 该等级的角色互换位置（对手早出降级互换） |
 | `*SendEarlyPlayToWaitingRoom` | 选对手舞台上等级高于对手等级的角色（早出）送休息室 |
 
-> 完整宏列表见 `CommonEffects(汉化).txt` 的 `Define:` 行（当前版本 236 个）；这里列出两份卡表与 Overlord/Persona 等参考卡表常用/易错的宏。遇到不确定的宏名，先在 `CommonEffects(汉化).txt` 里 `grep -n "^Define: 宏名"` 查定义，不要臆造。
+> 完整宏列表见随附的 `assets/CommonEffects.txt`（引擎宏库，当前版本 239 个 `Define:`），速查表见 `references/common-effects-index.md`；这里列出两份卡表与 Overlord/Persona 等参考卡表常用/易错的宏。遇到不确定的宏名，先在宏库里 `grep -n "^Define: 宏名"` 查定义，不要臆造。
 
-查询本地宏定义的示例：
+查询宏定义的示例：
 
 ```bash
-grep -n "^Define:" "/path/to/Weiss Schwarz_Data/StreamingAssets/CommonEffects(汉化).txt" | head -50
-grep -n -A 15 "^Define: Scry" "/path/to/Weiss Schwarz_Data/StreamingAssets/CommonEffects(汉化).txt"
+grep -n "^Define:" assets/CommonEffects.txt | head -50
+grep -n -A 15 "^Define: Scry" assets/CommonEffects.txt
 ```
 
 常见误用：
@@ -2384,6 +2386,7 @@ Auto: OnPlay|PlacedBy <卡名或效果文本>
 - `OnPlay` = 从手牌正常放置到舞台；`PlacedBy <卡名>` = 被指定卡效果放置到舞台；竖线合并表示二者任一。
 - 若卡文是“通过「X」放置到舞台时，你可以回复”：用 `Auto: OnPlay|PlacedBy X { *OptionalHeal }`。
 - `PlacedBy [全部大写效果文本]` 也支持效果文本匹配；不确定时用卡名形式。
+- 「通过待机图标（standby）的效果放置到舞台时」写作 `Auto: OnPlay|PlacedBy Standby`。`PlacedBy` 后面是引擎的放置标记 / 触发图标名，不是宏名：不要写 `PlacedBy StandbyClimax`（`*StandbyClimax` 只是高潮宏名，写成它能力将永不触发）。其他角色/对手视角对应 `OnOtherPlacedBy Standby` / `OnOpponentPlacedBy Standby`。
 
 ### 12.43 与目标共享特征（SameTraitAsSavedTarget）
 
@@ -2765,6 +2768,21 @@ AddSavedToCurrentTargets
 - `TargetTop WaitingRoom N` + `IfTarget InSavedTargets` 用来确保取到的就是刚送走的那几张，避免与休息室原有卡混淆。
 - 目标可能不足 2 张时，`Reorder` 前用 `If Compare TargetCount 2 OrMore` 保护。
 
+从休息室按卡名选卡放卡组底的同类写法（没有 Mill 步骤）：
+
+```text
+SearchLocationForTargets WaitingRoom 0 2 NameEquals <卡名>
+MoveCardToBottom Deck
+If Compare TargetCount 2 OrMore
+{
+    Reorder
+}
+```
+
+- 卡文「按喜欢的顺序放置到卡组底」无论卡来自刚 Mill 的卡组顶还是从休息室选出的卡，都必须有 `Reorder`；`MoveCardToBottom` 只移动、不提供排序窗口。
+- 参考卡表存在省略 `Reorder` 的块（如 AGS/W108-042、CS/S114-013），属已知遗漏，不要照抄；对照时以卡文为准补齐。
+- 卡文未写“公开”时不需要 `RevealTargets`；自己休息室本来就是公开信息，补了也无规则差异。
+
 ### 12.64 “选择1张”与“选择至多1张”
 
 - 卡文「选择1张」= 有合法卡时必须选 1 张：`SearchLocationForTargets <区域> 1 1 <条件>`，或用强制的 `ChooseCharacterFromTargets`。
@@ -2870,6 +2888,28 @@ Text ...
 
 - `Fusion` 一次完成“新卡放到此卡位置 + 此卡表侧作为其指示物”，优于 `Change + MarkerSelfUnderOther`（`Change` 后源卡已离场，锚定容易失败）。
 - 若参考卡表写成 `Change` 后再用条件挑人放标记，需确认锚点是不是刚放下的那张卡。
+
+“合体 [己方舞台1个「X」正面朝上放到此卡下作指示物] … 从卡组找「Y」放到此卡原位置，此卡与全部指示物放到「Y」下方，到下一个对手回合结束该角色+1500，卡组洗切”的完整写法：
+
+```text
+Act: MarkerOtherUnderThis_FaceUp 1 NameEquals X
+{
+    SearchLocationForTargets Deck 0 1 NameEquals Y
+    If HasTarget
+    {
+        Fusion
+        UntilEndOfOpponentsTurn
+        GainPower 1500
+    }
+    ShuffleLocation Deck
+}
+```
+
+- 费用标记必须表侧：用 `MarkerOtherUnderThis_FaceUp`，或在裸 `MarkerOtherUnderThis 1 NameEquals X` 后于块首补 `TargetLocation Marker` + `FlipFaceUp`。裸命令不保证表侧，漏写会让费用标记与 `Fusion` 后新卡下方的指示物保持里侧，违背“正面朝上放到那个…下方”。AGS/W108-042 的参考块即漏写此步，不要照抄。
+- `Fusion` 的替换卡可以来自卡组：`SearchLocationForTargets Deck` 选出的卡作为当前目标即可；`SearchLocationForTargets` 不洗切，洗切要单独写 `ShuffleLocation Deck`。
+- `ShuffleLocation Deck` 放在 `If HasTarget` 外，保证没找到卡时也洗切。
+- `UntilEndOfOpponentsTurn` 紧接在 `Fusion` 之后、“`GainPower 1500`”之前；两者之间不要再插入目标指令。
+- “按喜欢的顺序”若涉及把多张卡放到某张卡下方，由引擎的标记放置顺序处理，不套 `Reorder`；涉及卡组底的排序仍按 §12.63 写 `Reorder`。
 
 ### 12.70 “以下 N 个效果各执行 1 次”（ScheduleEffect + TriggerCustomEvent）
 
@@ -3296,7 +3336,9 @@ Auto: OnAttack
 - [ ] 卡文「看」用 `Peek`；「公开／展示」才用 `RevealUpTo`；选牌前有 `If HasTarget`。
 - [ ] 「选择至多1张」用 `0 1`；「选择1张」用 `1 1` 或强制 `ChooseCharacterFromTargets`。
 - [ ] `Reorder` 前确认目标 ≥2 张；`Exchange` 前确认正好 2 张且搜索后有 `If HasTarget`；文本未写时不加 `Quick`。
-- [ ] 「按喜欢的顺序放回卡组底」用了 `SaveTargets → TargetTop WaitingRoom N → MoveCardToBottom → Reorder → AddSavedToCurrentTargets`，不是只 `MoveCardToBottom`。
+- [ ] 「按喜欢的顺序放回卡组底」用了 `SaveTargets → TargetTop WaitingRoom N → MoveCardToBottom → Reorder → AddSavedToCurrentTargets`，不是只 `MoveCardToBottom`；从休息室选卡的同类写法为 `SearchLocationForTargets WaitingRoom 0 N ...; MoveCardToBottom Deck; Reorder`。
+- [ ] 待机高潮效果放置的时机写成 `PlacedBy Standby`（不是 `PlacedBy StandbyClimax`）。
+- [ ] 合体费用「正面朝上放到此卡下」用了 `MarkerOtherUnderThis_FaceUp`，或裸命令后补 `TargetLocation Marker; FlipFaceUp`；`Fusion` 之后的洗切写在 `If HasTarget` 外。
 - [ ] 卡块 ID：顶层键确实出现在 `all_cards` 中；若只有 `...S/...SP`（如 125S/126S/127S），用实际存在的卡号。
 - [ ] `EndCard` 后没有遗漏的 `}`。
 
@@ -3499,7 +3541,7 @@ comparator  = "OrMore" | "OrLess" | "Exactly" | "GreaterThan" | "LessThan" ;
   - 分页 7：永续内部指令
   - 分页 8：比较值
   - 分页 9：宏说明
-- 本地宏定义：`CommonEffects(汉化).txt`
+- 本地宏定义：`assets/CommonEffects.txt`（索引 `references/common-effects-index.md`）
 - 本地示例：`Cards/Macross/SE45/CardData.txt`、`Cards/TouHou Project/S130/CardData.txt`（路径相对 `Weiss Schwarz_Data/StreamingAssets/`）
 
 > 本指南已经把两份卡表出现的语法和官方核心语法合并；遇到新指令，先查上述表，再查其他卡组的 `CardData.txt` 用法。
@@ -3657,7 +3699,7 @@ JSON
 - 典型冲突：JSON 与官方卡表卡名/特征/数值/张数不一致；JSON 可能缺 promo/异画，官方表也可能缺新卡或有占位符/笔误（例如旧报告发现过占位符卡名、OCR 错字、ID 错位）。
 - **卡名/特征 OCR 损坏时以 JSON 为准**：实测 W141 参考卡表出现大量 OCR 错字（`アリー`/`マリー`、`ビーチ`/`ピーチ`、`ブラウダ`/`プラウダ`、`黑森峰`/`黒森峰` 等），JSON 日文名更准确。遇到明显 OCR/笔误应保留 JSON 正确写法并在报告中列出，不要机械照抄官方错字；效果规则仍参考官方表。
 - **参考卡表可能包含 JSON 没有的卡**：如 W141 参考表有 152 张（001–114 + `T01–T38` + `P01`），JSON 只有 114 张基础卡；不要臆造缺失 JSON 的卡，报告即可。
-- 判断顺序建议：官方同 ID 卡表（规则/代码）→ JSON 卡名/效果原文 → 同系列/同机制卡 → 官方文档表格/`CommonEffects(汉化).txt`。不要因为旧卡表存在就无脑照抄，也不要因为 JSON 更新就无脑覆盖官方。
+- 判断顺序建议：官方同 ID 卡表（规则/代码）→ JSON 卡名/效果原文 → 同系列/同机制卡 → 官方文档表格/`assets/CommonEffects.txt`。不要因为旧卡表存在就无脑照抄，也不要因为 JSON 更新就无脑覆盖官方。
 - 检验脚本只能查语法/宏/时机，语义仍需按第 14 节清单人工复核高危机机制（见第 22 节）。
 
 ### 19.7 样例
@@ -3695,7 +3737,7 @@ JSON
 7. 每个效果后面紧跟它的 Text；GainEffect 内部的 Text 放在块内。
 8. 不要使用已弃用的 ChooseCharacter / ChooseCharacters / ChooseCard / IfThatCard。
 9. 输出前检查：块闭合、EndCard、目标存在、X 已赋值、宏参数数量正确。
-10. 不确定的卡面机制，优先查 CommonEffects(汉化).txt 和同类卡，不要臆造命令。
+10. 不确定的卡面机制，优先查 `assets/CommonEffects.txt` 和同类卡，不要臆造命令。
 ```
 
 输入示例：

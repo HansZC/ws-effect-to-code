@@ -104,6 +104,9 @@
 | 0 费使用（弃指定卡） | `HandAction Send 1 WaitingRoom NameEquals <卡名> { TargetSelf; PlaceOnStage False True True False }` + `ActivationRequirement` |
 | 跨效果记住选择 | `RememberTargets` + `TargetRemembered` / `RememberedByThisCard` |
 | 标记放到自身下方 | `TargetSelf; SaveTargets; SearchLocationForTargets ...; If HasTarget { Reveal; MarkerTargetsUnderSavedTarget_FaceUp }` |
+| “通过待机图标的效果放置到舞台时” | `Auto: OnPlay\|PlacedBy Standby`（`PlacedBy` 实参是引擎标记/图标名 `Standby`，绝不是宏名 `StandbyClimax`）；其他/对手视角 `OnOtherPlacedBy Standby` / `OnOpponentPlacedBy Standby` |
+| `合体 [己方舞台1个「X」正面朝上放到此卡下作指示物]` + 检索「Y」放此卡原位置、此卡与指示物放「Y」下方、+1500、洗切 | 费用 `Act: MarkerOtherUnderThis_FaceUp 1 NameEquals X`（或裸 `MarkerOtherUnderThis 1 NameEquals X` + 块首 `TargetLocation Marker; FlipFaceUp`）；`SearchLocationForTargets Deck 0 1 NameEquals Y; If HasTarget { Fusion; UntilEndOfOpponentsTurn; GainPower 1500 }` + `ShuffleLocation Deck`（写在 `If` 外） |
+| 从休息室选择至多N张「X」按喜欢的顺序放到卡组底 | `SearchLocationForTargets WaitingRoom 0 N NameEquals X; MoveCardToBottom Deck; Reorder`（`Reorder` 不可省；参考块 AGS/W108-042、CS/S114-013 的省略属已知遗漏） |
 | `思出` | 自己的卡：`MoveCard Memory`；对手的卡：`MoveCard OpponentMemory` |
 
 > **卡号选择**：顶层键通常就是卡号；但若 `all_cards` 中没有这个顶层键、只剩 `...S/...SP`（例如顶层 `PRS/S138-125` 的 `all_cards` 只有 `PRS/S138-125S`），说明该卡实际只有这个稀有度代码，卡块 ID 要写 `125S`。顶层键与 `all_cards` 冲突时，以 `all_cards` 里实际存在的代码为准；若目标卡池/官方卡表要求另一卡号，再按 SKILL.md 的仲裁规则处理并报告。

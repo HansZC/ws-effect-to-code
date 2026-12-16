@@ -453,6 +453,12 @@ def main():
                 if timing and timing not in KNOWN_TIMINGS:
                     kind = "error" if args.strict_timings else "warning"
                     report(kind, idx, f"unknown Auto timing: {timing}")
+            pm = re.search(r"\bPlacedBy\s+(\S+)", timing_part)
+            if pm and re.match(r"^(?:\d+Soul|\d+K\d+|Choice|Standby|Door|Gate|Book|Bar|Bag|Wind|Shot|Draw)Climax$",
+                               pm.group(1)):
+                report("warning", idx,
+                       f"PlacedBy takes an engine placement tag or card name, not the macro name "
+                       f"{pm.group(1)} (use the trigger icon, e.g. PlacedBy Standby)")
 
         if re.match(r"Choose\w*FromTargets\b", line):
             nxt = ""
